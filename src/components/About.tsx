@@ -23,7 +23,7 @@ const STEPS = [
 
 export const About = () => {
   return (
-    <section id="about" className="py-16 md:py-24 bg-background scroll-mt-16">
+    <section id="about" className="py-16 md:py-24 bg-background scroll-mt-24">
       <div className="container mx-auto px-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

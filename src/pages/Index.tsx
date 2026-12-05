@@ -2,8 +2,11 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Hero } from "@/components/Hero";
-import { FeaturedProduct } from "@/components/FeaturedProduct";
 import { ProductGrid } from "@/components/ProductGrid";
+import { BundleOffer } from "@/components/BundleOffer";
+import { InsideLook } from "@/components/InsideLook";
+import { HowItWorks } from "@/components/HowItWorks";
+import { HomeReviews } from "@/components/HomeReviews";
 import { About } from "@/components/About";
 import { GuaranteeBand } from "@/components/GuaranteeBand";
 import { FAQ } from "@/components/FAQ";
@@ -16,10 +19,9 @@ const Index = () => {
   useEffect(() => {
     if (location.hash) {
       const id = location.hash.slice(1);
-      // Wait a frame so sections have rendered
-      requestAnimationFrame(() => {
-        document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-      });
+      // Products load async, so give the page a moment to lay out first
+      const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }), 150);
+      return () => clearTimeout(t);
     }
   }, [location.hash]);
 
@@ -27,8 +29,11 @@ const Index = () => {
     <div className="min-h-screen bg-background">
       <Header />
       <Hero />
-      <FeaturedProduct />
       <ProductGrid />
+      <BundleOffer />
+      <InsideLook />
+      <HowItWorks />
+      <HomeReviews />
       <About />
       <GuaranteeBand />
       <FAQ />

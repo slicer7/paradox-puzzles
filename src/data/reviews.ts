@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface Review {
-  productHandle: string;
+  id: string;
+  /** Every box the reviewer says they got (a review can cover several). */
+  productHandles: string[];
   name: string;
   rating: 1 | 2 | 3 | 4 | 5;
   date: string;
@@ -10,40 +12,45 @@ export interface Review {
   text: string;
 }
 
-export function useReviewsForProduct(handle: string) {
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
+type Row = {
+  id: string;
+  product_handle: string;
+  product_handles?: string[] | null;
+  reviewer_name: string | null;
+  rating: number;
+  title: string | null;
+  text: string;
+  approved_at: string | null;
+  created_at: string;
+};
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    (supabase as any)
+async function fetchApprovedReviews(): Promise<Review[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any).rpc("get_approved_reviews", { _product_handle: null });
+  if (error || !data) return [];
+  return (data as Row[]).map((r) => ({
+    id: r.id,
+    productHandles: r.product_handles?.length ? r.product_handles : [r.product_handle],
+    name: r.reviewer_name || "Anonymous",
+    rating: r.rating as Review["rating"],
+    date: r.approved_at ?? r.created_at,
+    title: r.title ?? "",
+    text: r.text,
+  }));
+}
 
-      .rpc("get_approved_reviews", { _product_handle: handle })
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error || !data) {
-          setReviews([]);
-        } else {
-          setReviews(
-            data.map((r) => ({
-              productHandle: r.product_handle,
-              name: r.reviewer_name || "Anonymous",
-              rating: r.rating as 1 | 2 | 3 | 4 | 5,
-              date: (r.approved_at ?? r.created_at) as string,
-              title: r.title ?? "",
-              text: r.text,
-            }))
-          );
-        }
-        setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [handle]);
+/** All approved reviews across the store — fetched once and shared by every component. */
+export function useAllReviews() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["approved-reviews"],
+    queryFn: fetchApprovedReviews,
+    staleTime: 5 * 60 * 1000,
+  });
+  return { reviews: data ?? [], loading: isLoading };
+}
 
-  return { reviews, loading };
+export function reviewsForProduct(all: Review[], handle: string): Review[] {
+  return all.filter((r) => r.productHandles.includes(handle));
 }
 
 export function getAverageRating(items: Review[]): number | null {
@@ -51,12 +58,15 @@ export function getAverageRating(items: Review[]): number | null {
   return items.reduce((sum, r) => sum + r.rating, 0) / items.length;
 }
 
-/** Approved-review summary (average + count) for a product handle. */
+/** Approved-review summary (average + count) for one box. */
 export function useProductRating(handle: string) {
-  const { reviews, loading } = useReviewsForProduct(handle);
-  return {
-    average: getAverageRating(reviews),
-    count: reviews.length,
-    loading,
-  };
+  const { reviews, loading } = useAllReviews();
+  const mine = reviewsForProduct(reviews, handle);
+  return { average: getAverageRating(mine), count: mine.length, loading };
+}
+
+/** Approved-review summary across every box. */
+export function useStoreRating() {
+  const { reviews, loading } = useAllReviews();
+  return { average: getAverageRating(reviews), count: reviews.length, loading };
 }

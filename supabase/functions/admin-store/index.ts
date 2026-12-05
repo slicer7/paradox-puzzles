@@ -78,6 +78,39 @@ async function shopifyGraphql(query: string, variables: Record<string, unknown> 
   return body.data as Record<string, any>
 }
 
+const productGid = (id: number) => `gid://shopify/Product/${id}`
+
+// Run a mutation; if it fails (e.g. deprecated in this API version) run the fallback instead.
+async function gqlWithFallback(
+  primary: () => Promise<Record<string, any>>,
+  fallback: () => Promise<Record<string, any>>,
+): Promise<Record<string, any>> {
+  try {
+    return await primary()
+  } catch (e) {
+    console.error('primary mutation failed, trying fallback', e)
+    return await fallback()
+  }
+}
+
+function throwUserErrors(errors: Array<{ message: string }> | undefined) {
+  if (errors && errors.length) throw new Error(errors.map((e) => e.message).join(', '))
+}
+
+const MEDIA_QUERY = `query ProductMedia($id: ID!) {
+  product(id: $id) {
+    media(first: 50) {
+      edges { node {
+        id mediaContentType alt status
+        preview { image { url } }
+        ... on MediaImage { image { url } }
+        ... on Video { sources { url mimeType } }
+        ... on ExternalVideo { embedUrl originUrl }
+      } }
+    }
+  }
+}`
+
 // Publish a product to every sales channel (Online Store, Lovable/Headless, etc.)
 // so the Storefront API can return it.
 async function publishToAllChannels(productId: number) {
@@ -222,40 +255,8 @@ Deno.serve(async (req) => {
         return json({ product: data.product })
       }
 
-      case 'create_product': {
-        const p = payload.product ?? {}
-        if (!p.title || typeof p.title !== 'string') return json({ error: 'Title is required' }, 400)
-        const price = String(p.price ?? '0')
-        const body = {
-          product: {
-            title: p.title,
-            body_html: p.description ?? '',
-            vendor: p.vendor || 'Paradox Puzzle Box',
-            product_type: p.product_type || 'Puzzle Box',
-            status: p.status === 'draft' ? 'draft' : 'active',
-            tags: p.tags ?? '',
-            variants: [
-              {
-                price,
-                sku: p.sku ?? '',
-                inventory_management: p.track_inventory ? 'shopify' : null,
-                requires_shipping: true,
-                weight: p.weight ?? 0,
-                weight_unit: p.weight_unit ?? 'lb',
-              },
-            ],
-          },
-        }
-        const data = await shopify('products.json', { method: 'POST', body: JSON.stringify(body) })
-        let publishWarning: string | null = null
-        try {
-          await publishToAllChannels(Number(data.product.id))
-        } catch (e) {
-          publishWarning = e instanceof Error ? e.message : 'Could not publish to sales channels'
-          console.error('publish failed', e)
-        }
-        return json({ product: data.product, publishWarning })
-      }
+      // Creating and deleting products was removed on purpose: new boxes are added by the
+      // developer directly in Shopify, so a stolen admin session can't wipe the catalog.
 
       case 'publish_product': {
         const id = Number(payload.id)
@@ -334,21 +335,175 @@ Deno.serve(async (req) => {
         return json({ product: data.product })
       }
 
-      case 'delete_product': {
+      // ---------- Media (photos + videos) via the GraphQL Admin API ----------
+
+      case 'list_media': {
         const id = Number(payload.id)
         if (!id) return json({ error: 'Missing product id' }, 400)
-        await shopify(`products/${id}.json`, { method: 'DELETE' })
+        const data = await shopifyGraphql(MEDIA_QUERY, { id: productGid(id) })
+        const media = (data?.product?.media?.edges ?? []).map((e: any) => {
+          const n = e.node
+          return {
+            id: n.id as string,
+            type: n.mediaContentType as string,
+            alt: (n.alt ?? '') as string,
+            status: n.status as string,
+            preview: n.image?.url ?? n.preview?.image?.url ?? null,
+            videoUrl: n.sources?.find((s: any) => s.mimeType === 'video/mp4')?.url ?? n.sources?.[0]?.url ?? null,
+            embedUrl: n.embedUrl ?? null,
+          }
+        })
+        return json({ media })
+      }
+
+      case 'stage_upload': {
+        // Returns a signed target the browser uploads the file to directly (videos are too
+        // large to pass through this function).
+        const filename = String(payload.filename ?? '')
+        const mimeType = String(payload.mimeType ?? '')
+        const fileSize = String(payload.fileSize ?? '')
+        const resource = payload.resource === 'IMAGE' ? 'IMAGE' : 'VIDEO'
+        if (!filename || !mimeType || !fileSize) return json({ error: 'Missing file details' }, 400)
+        const data = await shopifyGraphql(
+          `mutation Stage($input: [StagedUploadInput!]!) {
+            stagedUploadsCreate(input: $input) {
+              stagedTargets { url resourceUrl parameters { name value } }
+              userErrors { field message }
+            }
+          }`,
+          { input: [{ filename, mimeType, fileSize, resource, httpMethod: 'POST' }] },
+        )
+        throwUserErrors(data?.stagedUploadsCreate?.userErrors)
+        const target = data?.stagedUploadsCreate?.stagedTargets?.[0]
+        if (!target) throw new Error('Shopify did not return an upload target')
+        return json({ target })
+      }
+
+      case 'create_media': {
+        // originalSource: a staged resourceUrl (VIDEO/IMAGE) or a YouTube/Vimeo link (EXTERNAL_VIDEO)
+        const id = Number(payload.id)
+        const originalSource = String(payload.originalSource ?? '')
+        const type = String(payload.mediaContentType ?? '')
+        if (!id || !originalSource || !['VIDEO', 'IMAGE', 'EXTERNAL_VIDEO'].includes(type)) {
+          return json({ error: 'Missing media details' }, 400)
+        }
+        const media = [{ originalSource, mediaContentType: type, alt: String(payload.alt ?? '') }]
+        await gqlWithFallback(
+          async () => {
+            const d = await shopifyGraphql(
+              `mutation Add($productId: ID!, $media: [CreateMediaInput!]!) {
+                productCreateMedia(productId: $productId, media: $media) {
+                  media { id }
+                  mediaUserErrors { field message }
+                }
+              }`,
+              { productId: productGid(id), media },
+            )
+            throwUserErrors(d?.productCreateMedia?.mediaUserErrors)
+            return d
+          },
+          async () => {
+            const d = await shopifyGraphql(
+              `mutation Add($product: ProductUpdateInput!, $media: [CreateMediaInput!]) {
+                productUpdate(product: $product, media: $media) { userErrors { field message } }
+              }`,
+              { product: { id: productGid(id) }, media },
+            )
+            throwUserErrors(d?.productUpdate?.userErrors)
+            return d
+          },
+        )
+        return json({ success: true })
+      }
+
+      case 'delete_media': {
+        const id = Number(payload.id)
+        const mediaId = String(payload.media_id ?? '')
+        if (!id || !mediaId) return json({ error: 'Missing ids' }, 400)
+        await gqlWithFallback(
+          async () => {
+            const d = await shopifyGraphql(
+              `mutation Del($productId: ID!, $mediaIds: [ID!]!) {
+                productDeleteMedia(productId: $productId, mediaIds: $mediaIds) {
+                  deletedMediaIds
+                  mediaUserErrors { field message }
+                }
+              }`,
+              { productId: productGid(id), mediaIds: [mediaId] },
+            )
+            throwUserErrors(d?.productDeleteMedia?.mediaUserErrors)
+            return d
+          },
+          async () => {
+            const d = await shopifyGraphql(
+              `mutation Del($fileIds: [ID!]!) { fileDelete(fileIds: $fileIds) { userErrors { field message } } }`,
+              { fileIds: [mediaId] },
+            )
+            throwUserErrors(d?.fileDelete?.userErrors)
+            return d
+          },
+        )
+        return json({ success: true })
+      }
+
+      case 'reorder_media': {
+        // moves: [{ id, newPosition }] — newPosition 0 makes it the main (default) media
+        const id = Number(payload.id)
+        const moves = Array.isArray(payload.moves) ? payload.moves : []
+        if (!id || moves.length === 0) return json({ error: 'Missing moves' }, 400)
+        const d = await shopifyGraphql(
+          `mutation Reorder($id: ID!, $moves: [MoveInput!]!) {
+            productReorderMedia(id: $id, moves: $moves) { job { id } mediaUserErrors { field message } }
+          }`,
+          {
+            id: productGid(id),
+            moves: moves.map((m: any) => ({ id: String(m.id), newPosition: String(Number(m.newPosition) || 0) })),
+          },
+        )
+        throwUserErrors(d?.productReorderMedia?.mediaUserErrors)
+        return json({ success: true })
+      }
+
+      case 'update_media_alt': {
+        const id = Number(payload.id)
+        const mediaId = String(payload.media_id ?? '')
+        const alt = String(payload.alt ?? '')
+        if (!id || !mediaId) return json({ error: 'Missing ids' }, 400)
+        await gqlWithFallback(
+          async () => {
+            const d = await shopifyGraphql(
+              `mutation Alt($productId: ID!, $media: [UpdateMediaInput!]!) {
+                productUpdateMedia(productId: $productId, media: $media) { mediaUserErrors { field message } }
+              }`,
+              { productId: productGid(id), media: [{ id: mediaId, alt }] },
+            )
+            throwUserErrors(d?.productUpdateMedia?.mediaUserErrors)
+            return d
+          },
+          async () => {
+            const d = await shopifyGraphql(
+              `mutation Alt($files: [FileUpdateInput!]!) { fileUpdate(files: $files) { userErrors { field message } } }`,
+              { files: [{ id: mediaId, alt }] },
+            )
+            throwUserErrors(d?.fileUpdate?.userErrors)
+            return d
+          },
+        )
         return json({ success: true })
       }
 
       case 'list_reviews': {
-        const { data, error } = await admin
+        const cols = 'id, product_handle, product_title, reviewer_name, rating, title, text, status, created_at'
+        let res: { data: any; error: any } = await admin
           .from('product_reviews')
-          .select('id, product_handle, product_title, reviewer_name, rating, title, text, status, created_at')
+          .select(`${cols}, product_handles`)
           .order('created_at', { ascending: false })
           .limit(200)
-        if (error) return json({ error: error.message }, 500)
-        return json({ reviews: data ?? [] })
+        if (res.error && /product_handles/i.test(res.error.message)) {
+          res = await admin.from('product_reviews').select(cols).order('created_at', { ascending: false }).limit(200)
+        }
+        if (res.error) return json({ error: res.error.message }, 500)
+        return json({ reviews: res.data ?? [] })
       }
 
       case 'set_review_status': {

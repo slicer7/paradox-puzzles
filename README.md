@@ -1,3 +1,34 @@
+# Paradox Puzzles storefront
+
+## Bundle discounts
+
+The site *advertises* the deal (`src/lib/offers.ts`), but **Shopify applies it**. Both must match.
+Set these up once in Shopify Admin → **Discounts → Create discount**:
+
+1. **Free shipping on 2+ boxes** — type *Free shipping*, method *Automatic*, countries *United States*,
+   minimum purchase requirement *Minimum quantity of items: 2*. Under *Combinations* tick *Product discounts*.
+2. **10% off 3+ boxes** — type *Amount off order*, method *Automatic*, value *10%*,
+   minimum purchase requirement *Minimum quantity of items: 3*. Under *Combinations* tick *Shipping discounts*.
+
+Because both use "quantity of items", any mix of boxes counts. The cart page shows the discount Shopify
+actually applied, so if the "Bundle discount" line is missing, the Shopify discount isn't active.
+
+Single-box shipping uses the shipping rates in Shopify Admin → Settings → Shipping and delivery.
+
+## Christmas banner
+
+`HOLIDAY` in `src/lib/offers.ts` — the banner hides itself after the cutoff date.
+
+## Product extras (set in /admin)
+
+- **Difficulty** and **typical solve time** are stored as Shopify tags (`difficulty-3`, `solve-time-15`).
+- **Photos & videos**: the first item is the main one. A video marked *solution* is hidden from the gallery
+  and only shown under "Stuck? Watch the solution".
+- Exploded-view renders for The Pillar and The Monolith ship in `public/videos/` and are used on the homepage,
+  and on product pages until a video is uploaded for that box.
+
+---
+
 # Welcome to your Lovable project
 
 ## Project info

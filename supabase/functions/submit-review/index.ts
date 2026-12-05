@@ -18,6 +18,9 @@ function generateToken(): string {
 const BodySchema = z.object({
   productHandle: z.string().trim().min(1).max(200),
   productTitle: z.string().trim().min(1).max(300),
+  // Every box the reviewer got (multi-select). Falls back to productHandle.
+  productHandles: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+  productTitles: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
   reviewerName: z.string().trim().max(100).optional().default(''),
   reviewerEmail: z.string().trim().email().max(255).optional().or(z.literal('')),
   rating: z.number().int().min(1).max(5),
@@ -46,20 +49,35 @@ Deno.serve(async (req) => {
 
   const supabase = createClient(supabaseUrl, serviceKey)
 
-  const { data: inserted, error: insertError } = await supabase
+  const handles = Array.from(new Set(b.productHandles?.length ? b.productHandles : [b.productHandle]))
+  const titles = b.productTitles?.length ? b.productTitles : [b.productTitle]
+  const productTitle = titles.join(', ').slice(0, 300)
+
+  const row = {
+    product_handle: handles[0],
+    product_title: productTitle,
+    reviewer_name: reviewerName,
+    reviewer_email: reviewerEmail,
+    rating: b.rating,
+    title: b.title || null,
+    text: b.text,
+    action_token: token,
+  }
+
+  let { data: inserted, error: insertError } = await supabase
     .from('product_reviews')
-    .insert({
-      product_handle: b.productHandle,
-      product_title: b.productTitle,
-      reviewer_name: reviewerName,
-      reviewer_email: reviewerEmail,
-      rating: b.rating,
-      title: b.title || null,
-      text: b.text,
-      action_token: token,
-    })
+    .insert({ ...row, product_handles: handles })
     .select('id')
     .maybeSingle()
+
+  // Older database without the product_handles column: save the single-box version.
+  if (insertError && /product_handles/i.test(insertError.message ?? '')) {
+    ;({ data: inserted, error: insertError } = await supabase
+      .from('product_reviews')
+      .insert(row)
+      .select('id')
+      .maybeSingle())
+  }
 
   if (insertError || !inserted) {
     console.error('Failed to insert review', insertError)
@@ -77,8 +95,8 @@ Deno.serve(async (req) => {
       templateName: 'review-submission',
       idempotencyKey: `review-${inserted.id}`,
       templateData: {
-        productTitle: b.productTitle,
-        productHandle: b.productHandle,
+        productTitle,
+        productHandle: handles.join(', '),
         reviewerName,
         reviewerEmail: reviewerEmail ?? '',
         rating: b.rating,

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { adminCall, fileToBase64, AdminProduct, AdminReview } from "@/lib/adminApi";
+import { adminCall, fileToBase64, uploadProductVideo, AdminProduct, AdminReview, AdminMedia } from "@/lib/adminApi";
+import { SOLUTION_MEDIA_ALT } from "@/lib/shopify";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,8 +12,23 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { getDifficulty, setDifficultyTag, difficultyLabel } from "@/lib/difficulty";
-import { Loader2, Plus, Trash2, ArrowLeft, ArrowRight, Star, LogOut, RefreshCw, ImagePlus, Home } from "lucide-react";
+import { getDifficulty, setDifficultyTag, difficultyLabel, getSolveTime, setSolveTimeTag } from "@/lib/difficulty";
+import {
+  Loader2,
+  Trash2,
+  ArrowLeft,
+  ArrowRight,
+  Star,
+  LogOut,
+  RefreshCw,
+  ImagePlus,
+  Home,
+  Film,
+  Youtube,
+  Crown,
+  EyeOff,
+  Play,
+} from "lucide-react";
 
 interface AdminUser {
   user_id: string;
@@ -34,8 +50,15 @@ const Admin = () => {
   const [addingAdmin, setAddingAdmin] = useState(false);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<AdminProduct | null>(null);
-  const [creating, setCreating] = useState(false);
 
+  // Keep the admin out of search engines
+  useEffect(() => {
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex, nofollow";
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, []);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
@@ -218,11 +241,6 @@ const Admin = () => {
 
 
             <TabsContent value="products" className="space-y-4">
-              <Button onClick={() => setCreating(true)} className="font-body font-semibold">
-                <Plus className="w-4 h-4 mr-2" />
-                Add product
-              </Button>
-
               {loading && products.length === 0 ? (
                 <div className="py-16 flex justify-center">
                   <Loader2 className="w-6 h-6 animate-spin text-primary" />
@@ -243,7 +261,11 @@ const Admin = () => {
                       <div className="flex-1 min-w-0">
                         <h2 className="font-display text-lg font-semibold truncate">{product.title}</h2>
                         <p className="font-body text-sm text-muted-foreground">
-                          ${product.variants?.[0]?.price ?? "0.00"} · {product.images?.length ?? 0} photos ·{" "}
+                          ${product.variants?.[0]?.price ?? "0.00"} ·{" "}
+                          {getDifficulty(product.tags)
+                            ? `Difficulty ${getDifficulty(product.tags)}/5`
+                            : "No difficulty set"}
+                          {getSolveTime(product.tags) ? ` · ~${getSolveTime(product.tags)} min` : ""} ·{" "}
                           {product.status}
                         </p>
                       </div>
@@ -278,9 +300,18 @@ const Admin = () => {
                         </div>
                         {review.title && <p className="font-display font-semibold mt-1">{review.title}</p>}
                         <p className="font-body text-sm text-muted-foreground mt-1">{review.text}</p>
-                        <p className="font-body text-xs text-muted-foreground mt-2">
-                          {review.product_title} · {new Date(review.created_at).toLocaleDateString()}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                          {(review.product_handles?.length ? review.product_handles : [review.product_handle]).map(
+                            (h) => (
+                              <Badge key={h} variant="outline" className="font-body text-xs">
+                                {products.find((p) => p.handle === h)?.title ?? h}
+                              </Badge>
+                            ),
+                          )}
+                          <span className="font-body text-xs text-muted-foreground">
+                            · {new Date(review.created_at).toLocaleDateString()}
+                          </span>
+                        </div>
                       </div>
                       <Badge variant={review.status === "approved" ? "default" : "secondary"}>{review.status}</Badge>
                     </div>
@@ -353,90 +384,9 @@ const Admin = () => {
             setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
             setEditing(updated);
           }}
-          onDeleted={(id) => {
-            setProducts((prev) => prev.filter((p) => p.id !== id));
-            setEditing(null);
-          }}
-        />
-      )}
-
-      {creating && (
-        <ProductCreator
-          onClose={() => setCreating(false)}
-          onCreated={(product) => {
-            setProducts((prev) => [product, ...prev]);
-            setCreating(false);
-            setEditing(product);
-          }}
         />
       )}
     </main>
-  );
-};
-
-const ProductCreator = ({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: (p: AdminProduct) => void;
-}) => {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [price, setPrice] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const { product } = await adminCall<{ product: AdminProduct }>({
-        action: "create_product",
-        product: { title, description, price },
-      });
-      toast.success("Product created — now add photos");
-      onCreated(product);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not create product");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="font-display">New product</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="new-title">Title</Label>
-            <Input id="new-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="new-price">Price (USD)</Label>
-            <Input
-              id="new-price"
-              type="number"
-              step="0.01"
-              min="0"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="new-desc">Description</Label>
-            <Textarea id="new-desc" rows={5} value={description} onChange={(e) => setDescription(e.target.value)} />
-          </div>
-          <Button type="submit" disabled={saving} className="w-full font-body font-semibold">
-            {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Create product
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 };
 
@@ -444,25 +394,24 @@ const ProductEditor = ({
   product,
   onClose,
   onSaved,
-  onDeleted,
 }: {
   product: AdminProduct;
   onClose: () => void;
   onSaved: (p: AdminProduct) => void;
-  onDeleted: (id: number) => void;
 }) => {
   const [title, setTitle] = useState(product.title);
   const [description, setDescription] = useState(product.body_html ?? "");
   const [price, setPrice] = useState(product.variants?.[0]?.price ?? "");
   const [difficulty, setDifficulty] = useState<number | null>(getDifficulty(product.tags));
+  const [solveTime, setSolveTime] = useState<string>(getSolveTime(product.tags)?.toString() ?? "");
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     setTitle(product.title);
     setDescription(product.body_html ?? "");
     setPrice(product.variants?.[0]?.price ?? "");
     setDifficulty(getDifficulty(product.tags));
+    setSolveTime(getSolveTime(product.tags)?.toString() ?? "");
   }, [product]);
 
   const reload = async () => {
@@ -476,7 +425,9 @@ const ProductEditor = ({
   const saveDetails = async () => {
     setSaving(true);
     try {
-      await adminCall({ action: "update_product", id: product.id, product: { title, description, tags: setDifficultyTag(product.tags, difficulty) } });
+      const minutes = solveTime.trim() ? Number(solveTime) : null;
+      const tags = setSolveTimeTag(setDifficultyTag(product.tags, difficulty), minutes);
+      await adminCall({ action: "update_product", id: product.id, product: { title, description, tags } });
       const variantId = product.variants?.[0]?.id;
       if (variantId && price) {
         await adminCall({ action: "update_variant", variant_id: variantId, price });
@@ -487,52 +438,6 @@ const ProductEditor = ({
       toast.error(err instanceof Error ? err.message : "Could not save");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const uploadFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    setUploading(true);
-    try {
-      for (const file of Array.from(files)) {
-        const attachment = await fileToBase64(file);
-        await adminCall({
-          action: "add_image",
-          id: product.id,
-          attachment,
-          filename: file.name,
-          alt: title,
-        });
-      }
-      await reload();
-      toast.success("Photos added");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const moveImage = async (index: number, direction: -1 | 1) => {
-    const ids = product.images.map((img) => img.id);
-    const target = index + direction;
-    if (target < 0 || target >= ids.length) return;
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    try {
-      await adminCall({ action: "reorder_images", id: product.id, image_ids: ids });
-      await reload();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not reorder");
-    }
-  };
-
-  const removeImage = async (imageId: number) => {
-    try {
-      await adminCall({ action: "delete_image", id: product.id, image_id: imageId });
-      await reload();
-      toast.success("Photo removed");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not remove photo");
     }
   };
 
@@ -548,16 +453,30 @@ const ProductEditor = ({
             <Label htmlFor="edit-title">Title</Label>
             <Input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="edit-price">Price (USD)</Label>
-            <Input
-              id="edit-price"
-              type="number"
-              step="0.01"
-              min="0"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-            />
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-price">Price (USD)</Label>
+              <Input
+                id="edit-price"
+                type="number"
+                step="0.01"
+                min="0"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-solve">Typical solve time (minutes)</Label>
+              <Input
+                id="edit-solve"
+                type="number"
+                min="1"
+                max="999"
+                placeholder="e.g. 15"
+                value={solveTime}
+                onChange={(e) => setSolveTime(e.target.value)}
+              />
+            </div>
           </div>
           <div className="space-y-2">
             <Label>Difficulty rating</Label>
@@ -584,6 +503,9 @@ const ProductEditor = ({
                 None
               </Button>
             </div>
+            <p className="font-body text-xs text-muted-foreground">
+              Shown on the product page and in the difficulty comparison on the homepage.
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit-desc">Description</Label>
@@ -594,46 +516,9 @@ const ProductEditor = ({
             Save changes
           </Button>
 
-          <div className="pt-4 border-t border-border/60 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-semibold">Photos</h3>
-              <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-body text-primary">
-                <ImagePlus className="w-4 h-4" />
-                {uploading ? "Uploading..." : "Add photos"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  disabled={uploading}
-                  onChange={(e) => uploadFiles(e.target.files)}
-                />
-              </label>
-            </div>
-            <p className="font-body text-xs text-muted-foreground">
-              The first photo is the main product image.
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {product.images.map((image, index) => (
-                <div key={image.id} className="rounded-lg overflow-hidden border border-border/60">
-                  <img src={image.src} alt={image.alt || title} className="w-full aspect-square object-cover" />
-                  <div className="flex items-center justify-between p-1">
-                    <Button size="icon" variant="ghost" onClick={() => moveImage(index, -1)} aria-label="Move left">
-                      <ArrowLeft className="w-4 h-4" />
-                    </Button>
-                    <Button size="icon" variant="ghost" onClick={() => moveImage(index, 1)} aria-label="Move right">
-                      <ArrowRight className="w-4 h-4" />
-                    </Button>
-                    <Button size="icon" variant="ghost" onClick={() => removeImage(image.id)} aria-label="Delete photo">
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <MediaManager product={product} title={title} />
 
-          <div className="pt-4 border-t border-border/60 flex flex-wrap gap-3">
+          <div className="pt-4 border-t border-border/60">
             <Button
               variant="outline"
               onClick={async () => {
@@ -647,28 +532,278 @@ const ProductEditor = ({
             >
               Publish to storefront
             </Button>
-            <Button
-              variant="outline"
-              className="text-destructive"
-              onClick={async () => {
-                if (!confirm("Delete this product from Shopify? This cannot be undone.")) return;
-                try {
-                  await adminCall({ action: "delete_product", id: product.id });
-                  toast.success("Product deleted");
-                  onDeleted(product.id);
-                } catch (err) {
-                  toast.error(err instanceof Error ? err.message : "Could not delete");
-                }
-              }}
-            >
-              <Trash2 className="w-4 h-4 mr-2" />
-              Delete product
-            </Button>
           </div>
-
         </div>
       </DialogContent>
     </Dialog>
+  );
+};
+
+const MEDIA_TYPE_LABEL: Record<string, string> = {
+  IMAGE: "Photo",
+  VIDEO: "Video",
+  EXTERNAL_VIDEO: "YouTube",
+  MODEL_3D: "3D",
+};
+
+/** Photos + videos for one product: upload, delete, reorder, pick the main one, flag the solution video. */
+const MediaManager = ({ product, title }: { product: AdminProduct; title: string }) => {
+  const [media, setMedia] = useState<AdminMedia[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [youtube, setYoutube] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const { media } = await adminCall<{ media: AdminMedia[] }>({ action: "list_media", id: product.id });
+      setMedia(media);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not load media");
+    } finally {
+      setLoading(false);
+    }
+  }, [product.id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Videos process on Shopify's side for a minute or two — poll until they're ready.
+  useEffect(() => {
+    if (!media.some((m) => m.status === "PROCESSING" || m.status === "UPLOADED")) return;
+    const t = setTimeout(load, 8000);
+    return () => clearTimeout(t);
+  }, [media, load]);
+
+  const run = async (label: string, fn: () => Promise<unknown>, success?: string) => {
+    setBusy(label);
+    try {
+      await fn();
+      if (success) toast.success(success);
+      // Shopify applies reorders as a background job; give it a moment.
+      await new Promise((r) => setTimeout(r, 800));
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const addPhotos = (files: FileList | null) =>
+    files?.length &&
+    run(
+      "photos",
+      async () => {
+        for (const file of Array.from(files)) {
+          const attachment = await fileToBase64(file);
+          await adminCall({ action: "add_image", id: product.id, attachment, filename: file.name, alt: title });
+        }
+      },
+      "Photos added",
+    );
+
+  const addVideo = (files: FileList | null) =>
+    files?.[0] &&
+    run(
+      "video",
+      () => uploadProductVideo(product.id, files[0], title),
+      "Video uploaded — Shopify is processing it (about a minute)",
+    );
+
+  const addYoutube = () =>
+    youtube.trim() &&
+    run(
+      "youtube",
+      async () => {
+        await adminCall({
+          action: "create_media",
+          id: product.id,
+          originalSource: youtube.trim(),
+          mediaContentType: "EXTERNAL_VIDEO",
+          alt: title,
+        });
+        setYoutube("");
+      },
+      "YouTube video added",
+    );
+
+  const move = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= media.length) return;
+    run("move", () =>
+      adminCall({ action: "reorder_media", id: product.id, moves: [{ id: media[index].id, newPosition: target }] }),
+    );
+  };
+
+  const isSolution = (m: AdminMedia) => m.alt.trim().toLowerCase() === SOLUTION_MEDIA_ALT;
+
+  return (
+    <div className="pt-4 border-t border-border/60 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-display text-lg font-semibold">Photos & videos</h3>
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-md border border-border px-3 py-1.5 text-sm font-body hover:border-primary/60">
+            <ImagePlus className="w-4 h-4 text-primary" />
+            {busy === "photos" ? "Uploading…" : "Add photos"}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              disabled={!!busy}
+              onChange={(e) => {
+                addPhotos(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-md border border-border px-3 py-1.5 text-sm font-body hover:border-primary/60">
+            <Film className="w-4 h-4 text-primary" />
+            {busy === "video" ? "Uploading…" : "Add video"}
+            <input
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm"
+              className="hidden"
+              disabled={!!busy}
+              onChange={(e) => {
+                addVideo(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </div>
+      </div>
+
+      <div className="flex gap-2">
+        <Input
+          placeholder="Paste a YouTube link to add it"
+          value={youtube}
+          onChange={(e) => setYoutube(e.target.value)}
+          className="font-body"
+        />
+        <Button variant="outline" onClick={addYoutube} disabled={!youtube.trim() || !!busy}>
+          <Youtube className="w-4 h-4 mr-1.5" />
+          Add
+        </Button>
+      </div>
+
+      <p className="font-body text-xs text-muted-foreground">
+        The <span className="text-foreground">Main</span> item is what customers see first. Mark a video as the{" "}
+        <span className="text-foreground">solution</span> to hide it from the gallery — it then only appears under
+        "Stuck? Watch the solution".
+      </p>
+
+      {loading ? (
+        <div className="py-8 flex justify-center">
+          <Loader2 className="w-5 h-5 animate-spin text-primary" />
+        </div>
+      ) : media.length === 0 ? (
+        <Card className="p-6 text-center font-body text-sm text-muted-foreground">No photos or videos yet.</Card>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {media.map((m, index) => (
+            <div
+              key={m.id}
+              className={`rounded-lg overflow-hidden border ${index === 0 ? "border-primary" : "border-border/60"}`}
+            >
+              <div className="relative aspect-square bg-muted">
+                {m.preview ? (
+                  <img src={m.preview} alt={m.alt || title} className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground font-body">
+                    {m.status === "FAILED" ? "Upload failed" : "Processing…"}
+                  </div>
+                )}
+                <div className="absolute top-1.5 left-1.5 flex flex-wrap gap-1">
+                  {index === 0 && (
+                    <Badge className="text-[10px] px-1.5 py-0">
+                      <Crown className="w-3 h-3 mr-0.5" />
+                      Main
+                    </Badge>
+                  )}
+                  {m.type !== "IMAGE" && (
+                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                      <Play className="w-3 h-3 mr-0.5" />
+                      {MEDIA_TYPE_LABEL[m.type] ?? m.type}
+                    </Badge>
+                  )}
+                  {isSolution(m) && (
+                    <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                      <EyeOff className="w-3 h-3 mr-0.5" />
+                      Solution
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <div className="p-1.5 space-y-1">
+                <div className="flex items-center justify-between">
+                  <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!busy || index === 0} onClick={() => move(index, -1)} aria-label="Move earlier">
+                    <ArrowLeft className="w-4 h-4" />
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!busy || index === media.length - 1} onClick={() => move(index, 1)} aria-label="Move later">
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    disabled={!!busy}
+                    aria-label="Delete"
+                    onClick={() => {
+                      if (!confirm("Remove this from the product?")) return;
+                      run("delete", () => adminCall({ action: "delete_media", id: product.id, media_id: m.id }), "Removed");
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4 text-destructive" />
+                  </Button>
+                </div>
+                {index !== 0 && !isSolution(m) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full h-7 text-xs"
+                    disabled={!!busy}
+                    onClick={() =>
+                      run(
+                        "main",
+                        () => adminCall({ action: "reorder_media", id: product.id, moves: [{ id: m.id, newPosition: 0 }] }),
+                        "Set as main",
+                      )
+                    }
+                  >
+                    Set as main
+                  </Button>
+                )}
+                {m.type !== "IMAGE" && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="w-full h-7 text-xs"
+                    disabled={!!busy}
+                    onClick={() =>
+                      run(
+                        "alt",
+                        () =>
+                          adminCall({
+                            action: "update_media_alt",
+                            id: product.id,
+                            media_id: m.id,
+                            alt: isSolution(m) ? title : SOLUTION_MEDIA_ALT,
+                          }),
+                        isSolution(m) ? "Now shown in the gallery" : "Marked as the solution video",
+                      )
+                    }
+                  >
+                    {isSolution(m) ? "Show in gallery" : "Mark as solution"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 };
 

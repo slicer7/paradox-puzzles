@@ -27,6 +27,9 @@ export interface ShopifyProduct {
         };
       }>;
     };
+    media?: {
+      edges: Array<{ node: ShopifyMedia }>;
+    };
     variants: {
       edges: Array<{
         node: {
@@ -50,6 +53,34 @@ export interface ShopifyProduct {
     }>;
   };
 }
+
+/** A product photo or video as returned by the Storefront API `media` connection. */
+export interface ShopifyMedia {
+  mediaContentType: "IMAGE" | "VIDEO" | "EXTERNAL_VIDEO" | "MODEL_3D";
+  alt: string | null;
+  image?: { url: string; altText: string | null } | null;
+  sources?: Array<{ url: string; mimeType: string; height: number; width: number }>;
+  previewImage?: { url: string } | null;
+  embedUrl?: string;
+}
+
+/** Media whose alt text is this marker are spoilers: shown only behind "Stuck? Watch the solution". */
+export const SOLUTION_MEDIA_ALT = "solution-video";
+
+const MEDIA_FIELDS = `
+  media(first: 20) {
+    edges {
+      node {
+        mediaContentType
+        alt
+        previewImage { url }
+        ... on MediaImage { image { url altText } }
+        ... on Video { sources { url mimeType height width } }
+        ... on ExternalVideo { embedUrl }
+      }
+    }
+  }
+`;
 
 export async function storefrontApiRequest(query: string, variables: Record<string, unknown> = {}) {
   const response = await fetch(SHOPIFY_STOREFRONT_URL, {
@@ -144,6 +175,7 @@ const PRODUCT_BY_HANDLE_QUERY = `
       description
       handle
       tags
+      ${MEDIA_FIELDS}
       priceRange {
         minVariantPrice {
           amount
@@ -193,12 +225,30 @@ export async function fetchProductByHandle(handle: string): Promise<ShopifyProdu
   return data?.data?.product || null;
 }
 
-// Cart mutations
+// Cart queries & mutations
 export const CART_QUERY = `
   query cart($id: ID!) {
-    cart(id: $id) { id totalQuantity }
+    cart(id: $id) {
+      id
+      totalQuantity
+      cost { subtotalAmount { amount } totalAmount { amount } }
+      discountAllocations { discountedAmount { amount } }
+      lines(first: 100) { edges { node { discountAllocations { discountedAmount { amount } } } } }
+    }
   }
 `;
+
+/** Total discount Shopify has applied to the cart (automatic bundle discounts), in dollars. */
+export function cartDiscountTotal(cart: {
+  discountAllocations?: Array<{ discountedAmount: { amount: string } }>;
+  lines?: { edges: Array<{ node: { discountAllocations?: Array<{ discountedAmount: { amount: string } }> } }> };
+} | null | undefined): number {
+  if (!cart) return 0;
+  const sum = (list?: Array<{ discountedAmount: { amount: string } }>) =>
+    (list ?? []).reduce((s, d) => s + (parseFloat(d.discountedAmount.amount) || 0), 0);
+  const lineDiscounts = (cart.lines?.edges ?? []).reduce((s, e) => s + sum(e.node.discountAllocations), 0);
+  return Math.round((sum(cart.discountAllocations) + lineDiscounts) * 100) / 100;
+}
 
 export const CART_CREATE_MUTATION = `
   mutation cartCreate($input: CartInput!) {

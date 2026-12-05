@@ -33,7 +33,8 @@ const POLICIES: Record<string, Policy> = {
       {
         heading: "Shipping rates & delivery",
         body: [
-          "US orders over $35 ship free. Orders under $35 ship at a flat rate calculated at checkout.",
+          "Orders of 2 or more puzzle boxes ship free within the US. Single-box orders ship at a rate calculated at checkout.",
+          "Orders of 3 or more boxes also get 10% off. You can mix and match any boxes — the deal counts every box in your order.",
           "US delivery typically takes 3–5 business days after your order ships. We currently ship within the United States; if you're outside the US and would like to order, email us and we'll see what we can do.",
         ],
       },
@@ -133,7 +134,7 @@ const PolicyPage = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <main className="pt-24 pb-16">
+      <main className="pt-32 pb-16">
         <div className="container mx-auto px-4 max-w-3xl">
           <Link
             to="/"

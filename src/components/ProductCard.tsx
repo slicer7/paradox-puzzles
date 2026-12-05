@@ -8,7 +8,8 @@ import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
 import { trackAddToCart } from "@/lib/fbq";
 import { ProductRating, DifficultyMeter } from "@/components/Rating";
-import { getDifficulty } from "@/lib/difficulty";
+import { getDifficulty, getSolveTime, solveTimeLabel } from "@/lib/difficulty";
+import { Clock } from "lucide-react";
 
 interface ProductCardProps {
   product: ShopifyProduct;
@@ -24,6 +25,7 @@ export const ProductCard = ({ product, index }: ProductCardProps) => {
   const variant = node.variants.edges[0]?.node;
   const price = node.priceRange.minVariantPrice;
   const difficulty = getDifficulty(node.tags);
+  const solveTime = getSolveTime(node.tags);
 
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -63,7 +65,7 @@ export const ProductCard = ({ product, index }: ProductCardProps) => {
       <Link to={`/product/${node.handle}`} className="group block">
         <div className="relative overflow-hidden rounded-xl bg-card border border-border/50 transition-all duration-300 group-hover:border-primary/50 group-hover:glow-gold-subtle">
           {/* Image */}
-          <div className="aspect-square overflow-hidden bg-muted">
+          <div className="aspect-[4/5] overflow-hidden bg-muted">
             {image ? (
               <img
                 src={image.url}
@@ -85,7 +87,17 @@ export const ProductCard = ({ product, index }: ProductCardProps) => {
             </h3>
 
             <ProductRating handle={node.handle} />
-            {difficulty && <DifficultyMeter value={difficulty} />}
+            {(difficulty || solveTime) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {difficulty && <DifficultyMeter value={difficulty} />}
+                {solveTime && (
+                  <span className="inline-flex items-center gap-1 font-body text-sm text-muted-foreground">
+                    <Clock className="w-3.5 h-3.5 text-primary" />
+                    {solveTimeLabel(solveTime)}
+                  </span>
+                )}
+              </div>
+            )}
 
             <p className="font-body text-sm text-muted-foreground line-clamp-2 leading-relaxed">
               {node.description || "A mysterious puzzle awaits..."}

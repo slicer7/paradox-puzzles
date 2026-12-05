@@ -27,9 +27,21 @@ export interface AdminProduct {
   variants: AdminVariant[];
 }
 
+export interface AdminMedia {
+  id: string;
+  type: "IMAGE" | "VIDEO" | "EXTERNAL_VIDEO" | "MODEL_3D";
+  alt: string;
+  /** READY, PROCESSING, UPLOADED or FAILED — videos take a minute to process after upload. */
+  status: string;
+  preview: string | null;
+  videoUrl: string | null;
+  embedUrl: string | null;
+}
+
 export interface AdminReview {
   id: string;
   product_handle: string;
+  product_handles?: string[] | null;
   product_title: string;
   reviewer_name: string;
   rating: number;
@@ -59,5 +71,35 @@ export function fileToBase64(file: File): Promise<string> {
     };
     reader.onerror = () => reject(new Error("Could not read file"));
     reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Upload a video straight from the browser to Shopify's storage, then attach it to the
+ * product. Shopify processes the video for a minute or two before it shows on the site.
+ */
+export async function uploadProductVideo(productId: number, file: File, alt: string) {
+  const { target } = await adminCall<{
+    target: { url: string; resourceUrl: string; parameters: Array<{ name: string; value: string }> };
+  }>({
+    action: "stage_upload",
+    filename: file.name,
+    mimeType: file.type || "video/mp4",
+    fileSize: String(file.size),
+    resource: "VIDEO",
+  });
+
+  const form = new FormData();
+  for (const p of target.parameters) form.append(p.name, p.value);
+  form.append("file", file);
+  const res = await fetch(target.url, { method: "POST", body: form });
+  if (!res.ok) throw new Error(`Video upload failed (${res.status})`);
+
+  await adminCall({
+    action: "create_media",
+    id: productId,
+    originalSource: target.resourceUrl,
+    mediaContentType: "VIDEO",
+    alt,
   });
 }

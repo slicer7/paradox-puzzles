@@ -10,6 +10,7 @@ import {
   CART_LINES_REMOVE_MUTATION,
   formatCheckoutUrl,
   isCartNotFoundError,
+  cartDiscountTotal,
 } from '@/lib/shopify';
 
 export interface CartItem {
@@ -28,7 +29,11 @@ interface CartStore {
   checkoutUrl: string | null;
   isLoading: boolean;
   isSyncing: boolean;
+  /** Discount Shopify has actually applied to this cart (dollars). 0 until a sync. */
+  shopifyDiscount: number;
   addItem: (item: Omit<CartItem, 'lineId'>) => Promise<void>;
+  /** Add several items (e.g. a mixed bundle) one after another, then refresh totals once. */
+  addItems: (items: Array<Omit<CartItem, 'lineId'>>) => Promise<void>;
   updateQuantity: (variantId: string, quantity: number) => Promise<void>;
   removeItem: (variantId: string) => Promise<void>;
   clearCart: () => void;
@@ -111,6 +116,20 @@ export const useCartStore = create<CartStore>()(
       checkoutUrl: null,
       isLoading: false,
       isSyncing: false,
+      shopifyDiscount: 0,
+
+      addItems: async (newItems) => {
+        // Merge duplicates so each variant is a single cart line
+        const merged = new Map<string, Omit<CartItem, 'lineId'>>();
+        for (const it of newItems) {
+          const prev = merged.get(it.variantId);
+          merged.set(it.variantId, prev ? { ...prev, quantity: prev.quantity + it.quantity } : it);
+        }
+        for (const it of merged.values()) {
+          await get().addItem(it);
+        }
+        await get().syncCart();
+      },
 
       addItem: async (item) => {
         const { items, cartId, clearCart } = get();
@@ -204,7 +223,7 @@ export const useCartStore = create<CartStore>()(
         }
       },
 
-      clearCart: () => set({ items: [], cartId: null, checkoutUrl: null }),
+      clearCart: () => set({ items: [], cartId: null, checkoutUrl: null, shopifyDiscount: 0 }),
       getCheckoutUrl: () => {
         const url = get().checkoutUrl;
         return url ? formatCheckoutUrl(url) : null;
@@ -220,6 +239,7 @@ export const useCartStore = create<CartStore>()(
           if (!data) return;
           const cart = data?.data?.cart;
           if (!cart || cart.totalQuantity === 0) clearCart();
+          else set({ shopifyDiscount: cartDiscountTotal(cart) });
         } catch (error) {
           console.error('Failed to sync cart with Shopify:', error);
         } finally {

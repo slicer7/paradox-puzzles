@@ -21,7 +21,15 @@ const FAQS = [
   },
   {
     q: "How long does shipping take?",
-    a: "Every box is printed and inspected to order, so orders ship within 3–5 business days. US delivery typically takes another 3–5 days. Shipping is free on US orders over $35.",
+    a: "Every box is printed and inspected to order, so orders ship within 3–5 business days. US delivery typically takes another 3–5 days. Orders of 2 or more boxes ship free; single-box shipping is calculated at checkout.",
+  },
+  {
+    q: "Can I mix and match boxes for the bundle deals?",
+    a: "Yes. The deals count every box in your cart, whichever ones they are: any 2 boxes ship free, and 3 or more also get 10% off. You can build a mixed bundle right on any product page.",
+  },
+  {
+    q: "Which puzzle should I start with?",
+    a: "Each box has a difficulty rating from 1 (Beginner) to 5 (Expert) and a typical solve time, and the comparison chart on the homepage puts them side by side. For a first puzzle box or a younger solver, start low; for a seasoned puzzler, go high — or bundle both.",
   },
   {
     q: "What if it arrives damaged or I want to return it?",
@@ -35,7 +43,7 @@ const FAQS = [
 
 export const FAQ = () => {
   return (
-    <section id="faq" className="py-16 md:py-24 bg-background scroll-mt-16">
+    <section id="faq" className="py-16 md:py-24 bg-background scroll-mt-24">
       <div className="container mx-auto px-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
