@@ -5,7 +5,6 @@ import { ShoppingCart, Loader2 } from "lucide-react";
 import { ShopifyProduct } from "@/lib/shopify";
 import { useCartStore } from "@/stores/cartStore";
 import { formatPrice } from "@/lib/utils";
-import { toast } from "sonner";
 import { trackAddToCart } from "@/lib/fbq";
 import { ProductRating, DifficultyMeter } from "@/components/Rating";
 import { getDifficulty, getSolveTime, solveTimeLabel } from "@/lib/difficulty";
@@ -19,6 +18,7 @@ interface ProductCardProps {
 export const ProductCard = ({ product, index }: ProductCardProps) => {
   const addItem = useCartStore(state => state.addItem);
   const isLoading = useCartStore(state => state.isLoading);
+  const openCart = useCartStore(state => state.openCart);
 
   const { node } = product;
   const image = node.images.edges[0]?.node;
@@ -50,9 +50,7 @@ export const ProductCard = ({ product, index }: ProductCardProps) => {
       quantity: 1,
     });
 
-    toast.success("Added to cart", {
-      description: `${node.title} has been added to your cart.`,
-    });
+    openCart();
   };
 
   return (

@@ -4,7 +4,6 @@ import { Header } from "@/components/Header";
 import { Hero } from "@/components/Hero";
 import { ProductGrid } from "@/components/ProductGrid";
 import { BundleOffer } from "@/components/BundleOffer";
-import { InsideLook } from "@/components/InsideLook";
 import { HowItWorks } from "@/components/HowItWorks";
 import { HomeReviews } from "@/components/HomeReviews";
 import { About } from "@/components/About";
@@ -31,7 +30,6 @@ const Index = () => {
       <Hero />
       <ProductGrid />
       <BundleOffer />
-      <InsideLook />
       <HowItWorks />
       <HomeReviews />
       <About />

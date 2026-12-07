@@ -31,6 +31,10 @@ interface CartStore {
   isSyncing: boolean;
   /** Discount Shopify has actually applied to this cart (dollars). 0 until a sync. */
   shopifyDiscount: number;
+  /** Whether the cart side panel is open (not persisted). */
+  isCartOpen: boolean;
+  openCart: () => void;
+  closeCart: () => void;
   addItem: (item: Omit<CartItem, 'lineId'>) => Promise<void>;
   /** Add several items (e.g. a mixed bundle) one after another, then refresh totals once. */
   addItems: (items: Array<Omit<CartItem, 'lineId'>>) => Promise<void>;
@@ -117,6 +121,9 @@ export const useCartStore = create<CartStore>()(
       isLoading: false,
       isSyncing: false,
       shopifyDiscount: 0,
+      isCartOpen: false,
+      openCart: () => set({ isCartOpen: true }),
+      closeCart: () => set({ isCartOpen: false }),
 
       addItems: async (newItems) => {
         // Merge duplicates so each variant is a single cart line

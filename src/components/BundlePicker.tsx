@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Loader2, Minus, Plus, ShoppingCart, Truck, Sparkles } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { ShopifyProduct } from "@/lib/shopify";
 import { useCartStore } from "@/stores/cartStore";
@@ -39,6 +38,7 @@ export function useBundle(product: Node, allProducts: ShopifyProduct[]) {
   const addItems = useCartStore((s) => s.addItems);
   const isLoading = useCartStore((s) => s.isLoading);
   const cartQty = useCartStore((s) => s.items.reduce((n, i) => n + i.quantity, 0));
+  const openCart = useCartStore((s) => s.openCart);
 
   // Reset when navigating to another product
   useEffect(() => {
@@ -92,13 +92,8 @@ export function useBundle(product: Node, allProducts: ShopifyProduct[]) {
     for (const { node, variant } of lines) {
       trackAddToCart({ id: variant.id, name: node.title, price: variant.price.amount, currency: variant.price.currencyCode, quantity: 1 });
     }
-    toast.success(count > 1 ? `${count} boxes added to your cart` : "Added to cart", {
-      description: tier.discountPct
-        ? `${OFFER.discountPct}% off + free shipping unlocked`
-        : tier.freeShipping
-          ? "Free shipping unlocked"
-          : `Add ${OFFER.freeShippingQty - (count + cartQty)} more for free shipping`,
-    });
+    // Show the cart panel so they see the deal applied and can check out or keep shopping
+    openCart();
   };
 
   const setSlot = (i: number, patch: Partial<Slot>) =>

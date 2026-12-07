@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, EyeOff } from "lucide-react";
 import { SOLUTION_MEDIA_ALT, type ShopifyMedia, type ShopifyProduct } from "@/lib/shopify";
+import { BUNDLED_EXPLODED, explodedPlacement } from "@/lib/exploded";
 import { LazyVideo } from "./LazyVideo";
 import { cn } from "@/lib/utils";
 
@@ -8,13 +9,6 @@ export type GalleryItem =
   | { kind: "image"; url: string; alt: string }
   | { kind: "video"; url: string; poster?: string; alt: string }
   | { kind: "external"; embedUrl: string; poster?: string; alt: string };
-
-// Exploded-view renders shipped with the site. Used only until a video has been uploaded
-// for that box in the admin — then Shopify's media takes over automatically.
-const BUNDLED_EXPLODED: Record<string, { url: string; poster: string }> = {
-  "the-pillar": { url: "/videos/the-pillar-exploded.mp4", poster: "/videos/the-pillar-exploded-poster.webp" },
-  "the-monolith": { url: "/videos/the-monolith-exploded.mp4", poster: "/videos/the-monolith-exploded-poster.webp" },
-};
 
 // Solution videos from before the admin could manage them. A video marked "solution"
 // in the admin replaces these.
@@ -48,9 +42,11 @@ export function productMedia(product: ShopifyProduct["node"]): { gallery: Galler
     gallery = product.images.edges.map(({ node }) => ({ kind: "image" as const, url: node.url, alt: node.altText || product.title }));
   }
 
+  // Built-in exploded view, placed wherever the admin put it (see lib/exploded.ts)
   const bundled = BUNDLED_EXPLODED[product.handle];
-  if (bundled && !gallery.some((g) => g.kind === "video")) {
-    gallery.splice(Math.min(1, gallery.length), 0, {
+  const placement = explodedPlacement(product.tags);
+  if (bundled && !placement.hidden) {
+    gallery.splice(Math.min(placement.position, gallery.length), 0, {
       kind: "video",
       url: bundled.url,
       poster: bundled.poster,
@@ -65,6 +61,66 @@ export function productMedia(product: ShopifyProduct["node"]): { gallery: Galler
   }
   return { gallery, solution };
 }
+
+/** Thumbnail for a video: its poster, or YouTube's own thumbnail for an embed. */
+export function videoThumbnail(item: GalleryItem): string | undefined {
+  if (item.kind === "image") return item.url;
+  if (item.poster) return item.poster;
+  if (item.kind === "external") {
+    const id = item.embedUrl.match(/(?:embed\/|v=|youtu\.be\/)([\w-]{11})/)?.[1];
+    if (id) return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  }
+  return undefined;
+}
+
+/**
+ * The solution video, always visible as a thumbnail so it's easy to find, with a spoiler
+ * label. Nothing plays (or loads) until the customer taps it.
+ */
+export const SolutionVideo = ({ item, title }: { item: GalleryItem; title: string }) => {
+  const [playing, setPlaying] = useState(false);
+  const thumb = videoThumbnail(item);
+
+  if (playing) {
+    const live: GalleryItem =
+      item.kind === "external"
+        ? { ...item, embedUrl: `${item.embedUrl}${item.embedUrl.includes("?") ? "&" : "?"}autoplay=1` }
+        : item;
+    return (
+      <div className="aspect-video rounded-xl overflow-hidden border border-border bg-card">
+        {live.kind === "video" ? (
+          <video src={live.url} poster={live.poster} controls autoPlay playsInline className="w-full h-full bg-black" />
+        ) : (
+          <MediaView item={live} />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => setPlaying(true)}
+      className="group relative block w-full aspect-video rounded-xl overflow-hidden border border-border bg-card text-left"
+      aria-label={`Play the solution video for ${title} (spoiler)`}
+    >
+      {thumb && <img src={thumb} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
+      <span className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/30 to-background/10" />
+      <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-destructive px-2.5 py-1 font-body text-xs font-bold text-destructive-foreground">
+        <EyeOff className="w-3.5 h-3.5" />
+        Spoiler
+      </span>
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span className="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xl transition-transform group-hover:scale-110">
+          <Play className="w-7 h-7 fill-current ml-1" />
+        </span>
+      </span>
+      <span className="absolute bottom-3 left-4 right-4 font-body text-sm text-foreground">
+        Tap to watch the full solution — only if you've given up!
+      </span>
+    </button>
+  );
+};
 
 export const MediaView = ({ item, className }: { item: GalleryItem; className?: string }) => {
   if (item.kind === "image") return <img src={item.url} alt={item.alt} className={cn("w-full h-full object-cover", className)} />;
@@ -115,7 +171,7 @@ export const MediaGallery = ({ items }: { items: GalleryItem[] }) => {
       {items.length > 1 && (
         <div className="grid grid-cols-5 gap-2">
           {items.map((item, idx) => {
-            const thumb = item.kind === "image" ? item.url : item.poster;
+            const thumb = videoThumbnail(item);
             return (
               <button
                 key={idx}

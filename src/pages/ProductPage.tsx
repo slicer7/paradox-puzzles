@@ -6,7 +6,7 @@ import { fetchProductByHandle } from "@/lib/shopify";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { ReviewsSection } from "@/components/ReviewsSection";
-import { MediaGallery, MediaView, productMedia } from "@/components/MediaGallery";
+import { MediaGallery, SolutionVideo, productMedia } from "@/components/MediaGallery";
 import { BundlePicker, BundleStickyBar, useBundle } from "@/components/BundlePicker";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
 import { ProductRating, DifficultyMeter } from "@/components/Rating";
@@ -132,7 +132,7 @@ const ProductView = ({ product }: { product: ShopifyProduct["node"] }) => {
                 </p>
               </div>
 
-              {(difficulty || solveTime) && (
+              {(difficulty || solveTime || solution) && (
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-border/60 bg-card px-4 py-3">
                   {difficulty && (
                     <div className="flex items-center gap-3">
@@ -146,9 +146,18 @@ const ProductView = ({ product }: { product: ShopifyProduct["node"] }) => {
                       Typical solve {solveTimeLabel(solveTime)}
                     </span>
                   )}
-                  <a href="#compare" className="font-body text-xs text-primary hover:underline ml-auto">
-                    Compare boxes
-                  </a>
+                  <span className="ml-auto flex items-center gap-3">
+                    {allProducts.length > 1 && (
+                      <a href="#compare" className="font-body text-xs text-primary hover:underline">
+                        Compare boxes
+                      </a>
+                    )}
+                    {solution && (
+                      <a href="#solution" className="font-body text-xs text-primary hover:underline">
+                        Solution video
+                      </a>
+                    )}
+                  </span>
                 </div>
               )}
 
@@ -168,7 +177,7 @@ const ProductView = ({ product }: { product: ShopifyProduct["node"] }) => {
                 )}
                 <li className="flex items-center gap-2.5 text-sm text-muted-foreground font-body">
                   <Package className="w-4 h-4 text-primary flex-shrink-0" />
-                  Printed &amp; inspected to order — ships in 3–5 business days
+                  In stock — usually ships the same or next business day
                 </li>
                 <li className="flex items-center gap-2.5 text-sm text-muted-foreground font-body">
                   <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0" />
@@ -186,9 +195,9 @@ const ProductView = ({ product }: { product: ShopifyProduct["node"] }) => {
                     Shipping &amp; returns
                   </AccordionTrigger>
                   <AccordionContent className="font-body text-muted-foreground leading-relaxed">
-                    Each box is printed and inspected to order, then ships within 3–5 business days. US delivery takes
-                    another 3–5 days. Orders of 2 or more boxes ship free; single-box shipping is calculated at
-                    checkout. Unopened boxes can be returned within 30 days, and anything that arrives damaged is
+                    We keep boxes in stock, so most orders ship the same or next business day (it can take a little
+                    longer during very busy periods). US delivery typically takes 3–5 days after that. Orders of 2 or
+                    more boxes ship free; single-box shipping is calculated at checkout. Unopened boxes can be returned within 30 days, and anything that arrives damaged is
                     replaced or refunded — see our{" "}
                     <Link to="/policies/shipping-returns" className="text-primary hover:text-gold-light">
                       full policy
@@ -230,20 +239,12 @@ const ProductView = ({ product }: { product: ShopifyProduct["node"] }) => {
           )}
 
           {solution && (
-            <section className="mt-16 max-w-3xl mx-auto">
-              <details className="group rounded-xl border border-border/60 bg-card">
-                <summary className="cursor-pointer list-none p-5 flex items-center justify-between gap-4">
-                  <span>
-                    <span className="block font-display text-2xl font-bold text-foreground">Stuck? Watch the solution</span>
-                    <span className="block font-body text-sm text-muted-foreground">Spoiler warning — only open if you've given up!</span>
-                  </span>
-                  <span className="font-body text-sm text-primary group-open:hidden">Show</span>
-                  <span className="font-body text-sm text-primary hidden group-open:inline">Hide</span>
-                </summary>
-                <div className="aspect-video border-t border-border/60">
-                  <MediaView item={solution} />
-                </div>
-              </details>
+            <section id="solution" className="mt-16 max-w-3xl mx-auto scroll-mt-28">
+              <h2 className="font-display text-3xl font-bold text-foreground mb-1">Stuck? Watch the solution</h2>
+              <p className="font-body text-sm text-muted-foreground mb-4">
+                The full walkthrough for {product.title}. Spoiler warning — save it for when you've truly given up.
+              </p>
+              <SolutionVideo item={solution} title={product.title} />
             </section>
           )}
 

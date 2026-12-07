@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { adminCall, fileToBase64, uploadProductVideo, AdminProduct, AdminReview, AdminMedia } from "@/lib/adminApi";
 import { SOLUTION_MEDIA_ALT } from "@/lib/shopify";
+import { BUNDLED_EXPLODED, explodedPlacement, setExplodedTags } from "@/lib/exploded";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -412,7 +413,9 @@ const ProductEditor = ({
     setPrice(product.variants?.[0]?.price ?? "");
     setDifficulty(getDifficulty(product.tags));
     setSolveTime(getSolveTime(product.tags)?.toString() ?? "");
-  }, [product]);
+    // Only when switching products — a refresh after a media change must not wipe unsaved edits
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
 
   const reload = async () => {
     const { product: fresh } = await adminCall<{ product: AdminProduct }>({
@@ -516,7 +519,14 @@ const ProductEditor = ({
             Save changes
           </Button>
 
-          <MediaManager product={product} title={title} />
+          <MediaManager
+            product={product}
+            title={title}
+            onTagsChange={async (tags) => {
+              await adminCall({ action: "update_product", id: product.id, product: { tags } });
+              await reload();
+            }}
+          />
 
           <div className="pt-4 border-t border-border/60">
             <Button
@@ -547,7 +557,16 @@ const MEDIA_TYPE_LABEL: Record<string, string> = {
 };
 
 /** Photos + videos for one product: upload, delete, reorder, pick the main one, flag the solution video. */
-const MediaManager = ({ product, title }: { product: AdminProduct; title: string }) => {
+const MediaManager = ({
+  product,
+  title,
+  onTagsChange,
+}: {
+  product: AdminProduct;
+  title: string;
+  /** Saves new product tags (used for the built-in exploded view's position) and refreshes the product. */
+  onTagsChange: (tags: string) => Promise<void>;
+}) => {
   const [media, setMedia] = useState<AdminMedia[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -628,15 +647,101 @@ const MediaManager = ({ product, title }: { product: AdminProduct; title: string
       "YouTube video added",
     );
 
-  const move = (index: number, dir: -1 | 1) => {
-    const target = index + dir;
-    if (target < 0 || target >= media.length) return;
-    run("move", () =>
-      adminCall({ action: "reorder_media", id: product.id, moves: [{ id: media[index].id, newPosition: target }] }),
+  const isSolution = (m: AdminMedia) => m.alt.trim().toLowerCase() === SOLUTION_MEDIA_ALT;
+
+  // ---- What customers see, in order: gallery media with the built-in exploded view slotted in ----
+  const builtin = BUNDLED_EXPLODED[product.handle];
+  const placement = explodedPlacement(product.tags);
+  const solutionMedia = media.filter(isSolution);
+  const tiles: Tile[] = media.filter((m) => !isSolution(m)).map((m) => ({ kind: "media", m }));
+  if (builtin && !placement.hidden) tiles.splice(Math.min(placement.position, tiles.length), 0, { kind: "builtin" });
+  const builtinIndex = tiles.findIndex((t) => t.kind === "builtin");
+
+  /** Persist a new gallery order: Shopify media order + the exploded view's position tag. */
+  const applyOrder = (next: Tile[], success?: string) =>
+    run(
+      "move",
+      async () => {
+        const wanted = [
+          ...next.flatMap((t) => (t.kind === "media" ? [t.m.id] : [])),
+          ...solutionMedia.map((m) => m.id), // solution videos sit at the end; they're hidden from the gallery anyway
+        ];
+        const moves = wanted
+          .map((id, newPosition) => ({ id, newPosition }))
+          .filter(({ id, newPosition }) => media[newPosition]?.id !== id);
+        if (moves.length) await adminCall({ action: "reorder_media", id: product.id, moves });
+        const newBuiltin = next.findIndex((t) => t.kind === "builtin");
+        if (builtin && newBuiltin >= 0 && newBuiltin !== builtinIndex) {
+          await onTagsChange(setExplodedTags(product.tags, { position: newBuiltin, hidden: false }));
+        }
+      },
+      success,
     );
+
+  const moveTile = (index: number, target: number) => {
+    if (target < 0 || target >= tiles.length || target === index) return;
+    const next = [...tiles];
+    const [t] = next.splice(index, 1);
+    next.splice(target, 0, t);
+    applyOrder(next, target === 0 ? "Set as main" : undefined);
   };
 
-  const isSolution = (m: AdminMedia) => m.alt.trim().toLowerCase() === SOLUTION_MEDIA_ALT;
+  const setBuiltinHidden = (hidden: boolean) =>
+    run(
+      "builtin",
+      () => onTagsChange(setExplodedTags(product.tags, { position: hidden ? placement.position : Math.min(placement.position, tiles.length), hidden })),
+      hidden ? "Exploded view hidden" : "Exploded view shown",
+    );
+
+  const toggleSolution = (m: AdminMedia) =>
+    run(
+      "alt",
+      () =>
+        adminCall({
+          action: "update_media_alt",
+          id: product.id,
+          media_id: m.id,
+          alt: isSolution(m) ? title : SOLUTION_MEDIA_ALT,
+        }),
+      isSolution(m) ? "Now shown in the gallery" : "Marked as the solution video",
+    );
+
+  const removeMedia = (m: AdminMedia) => {
+    if (!confirm("Remove this from the product?")) return;
+    run("delete", () => adminCall({ action: "delete_media", id: product.id, media_id: m.id }), "Removed");
+  };
+
+  const MediaBadges = ({ m, index }: { m?: AdminMedia; index: number }) => (
+    <div className="absolute top-1.5 left-1.5 flex flex-wrap gap-1">
+      {index === 0 && (
+        <Badge className="text-[10px] px-1.5 py-0">
+          <Crown className="w-3 h-3 mr-0.5" />
+          Main
+        </Badge>
+      )}
+      {(!m || m.type !== "IMAGE") && (
+        <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+          <Play className="w-3 h-3 mr-0.5" />
+          {m ? MEDIA_TYPE_LABEL[m.type] ?? m.type : "Exploded view"}
+        </Badge>
+      )}
+      {m && isSolution(m) && (
+        <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+          <EyeOff className="w-3 h-3 mr-0.5" />
+          Solution
+        </Badge>
+      )}
+    </div>
+  );
+
+  const Preview = ({ src, status }: { src: string | null; status?: string }) =>
+    src ? (
+      <img src={src} alt="" className="w-full h-full object-cover" />
+    ) : (
+      <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground font-body">
+        {status === "FAILED" ? "Upload failed" : "Processing…"}
+      </div>
+    );
 
   return (
     <div className="pt-4 border-t border-border/60 space-y-3">
@@ -689,122 +794,106 @@ const MediaManager = ({ product, title }: { product: AdminProduct; title: string
       </div>
 
       <p className="font-body text-xs text-muted-foreground">
-        The <span className="text-foreground">Main</span> item is what customers see first. Mark a video as the{" "}
-        <span className="text-foreground">solution</span> to hide it from the gallery — it then only appears under
-        "Stuck? Watch the solution".
+        Shown in the order customers see them. The <span className="text-foreground">Main</span> item is first. Use
+        the arrows or <span className="text-foreground">Set as main</span> to reorder — including the exploded view.
+        Mark a video as the <span className="text-foreground">solution</span> to move it out of the gallery and into
+        the "Stuck? Watch the solution" section.
       </p>
 
       {loading ? (
         <div className="py-8 flex justify-center">
           <Loader2 className="w-5 h-5 animate-spin text-primary" />
         </div>
-      ) : media.length === 0 ? (
+      ) : tiles.length === 0 && solutionMedia.length === 0 ? (
         <Card className="p-6 text-center font-body text-sm text-muted-foreground">No photos or videos yet.</Card>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {media.map((m, index) => (
-            <div
-              key={m.id}
-              className={`rounded-lg overflow-hidden border ${index === 0 ? "border-primary" : "border-border/60"}`}
-            >
-              <div className="relative aspect-square bg-muted">
-                {m.preview ? (
-                  <img src={m.preview} alt={m.alt || title} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground font-body">
-                    {m.status === "FAILED" ? "Upload failed" : "Processing…"}
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {tiles.map((t, index) => (
+              <div
+                key={t.kind === "media" ? t.m.id : "builtin"}
+                className={`rounded-lg overflow-hidden border ${index === 0 ? "border-primary" : "border-border/60"}`}
+              >
+                <div className="relative aspect-square bg-muted">
+                  <Preview src={t.kind === "media" ? t.m.preview : builtin.poster} status={t.kind === "media" ? t.m.status : undefined} />
+                  <MediaBadges m={t.kind === "media" ? t.m : undefined} index={index} />
+                </div>
+                <div className="p-1.5 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!busy || index === 0} onClick={() => moveTile(index, index - 1)} aria-label="Move earlier">
+                      <ArrowLeft className="w-4 h-4" />
+                    </Button>
+                    <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!busy || index === tiles.length - 1} onClick={() => moveTile(index, index + 1)} aria-label="Move later">
+                      <ArrowRight className="w-4 h-4" />
+                    </Button>
+                    {t.kind === "media" ? (
+                      <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!busy} aria-label="Delete" onClick={() => removeMedia(t.m)}>
+                        <Trash2 className="w-4 h-4 text-destructive" />
+                      </Button>
+                    ) : (
+                      <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!busy} aria-label="Hide exploded view" title="Hide from gallery" onClick={() => setBuiltinHidden(true)}>
+                        <EyeOff className="w-4 h-4 text-muted-foreground" />
+                      </Button>
+                    )}
                   </div>
-                )}
-                <div className="absolute top-1.5 left-1.5 flex flex-wrap gap-1">
-                  {index === 0 && (
-                    <Badge className="text-[10px] px-1.5 py-0">
-                      <Crown className="w-3 h-3 mr-0.5" />
-                      Main
-                    </Badge>
+                  {index !== 0 && (
+                    <Button size="sm" variant="outline" className="w-full h-7 text-xs" disabled={!!busy} onClick={() => moveTile(index, 0)}>
+                      Set as main
+                    </Button>
                   )}
-                  {m.type !== "IMAGE" && (
-                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                      <Play className="w-3 h-3 mr-0.5" />
-                      {MEDIA_TYPE_LABEL[m.type] ?? m.type}
-                    </Badge>
-                  )}
-                  {isSolution(m) && (
-                    <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
-                      <EyeOff className="w-3 h-3 mr-0.5" />
-                      Solution
-                    </Badge>
+                  {t.kind === "media" && t.m.type !== "IMAGE" && (
+                    <Button size="sm" variant="ghost" className="w-full h-7 text-xs" disabled={!!busy} onClick={() => toggleSolution(t.m)}>
+                      Mark as solution
+                    </Button>
                   )}
                 </div>
               </div>
-              <div className="p-1.5 space-y-1">
-                <div className="flex items-center justify-between">
-                  <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!busy || index === 0} onClick={() => move(index, -1)} aria-label="Move earlier">
-                    <ArrowLeft className="w-4 h-4" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!busy || index === media.length - 1} onClick={() => move(index, 1)} aria-label="Move later">
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8"
-                    disabled={!!busy}
-                    aria-label="Delete"
-                    onClick={() => {
-                      if (!confirm("Remove this from the product?")) return;
-                      run("delete", () => adminCall({ action: "delete_media", id: product.id, media_id: m.id }), "Removed");
-                    }}
-                  >
-                    <Trash2 className="w-4 h-4 text-destructive" />
-                  </Button>
-                </div>
-                {index !== 0 && !isSolution(m) && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full h-7 text-xs"
-                    disabled={!!busy}
-                    onClick={() =>
-                      run(
-                        "main",
-                        () => adminCall({ action: "reorder_media", id: product.id, moves: [{ id: m.id, newPosition: 0 }] }),
-                        "Set as main",
-                      )
-                    }
-                  >
-                    Set as main
-                  </Button>
-                )}
-                {m.type !== "IMAGE" && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="w-full h-7 text-xs"
-                    disabled={!!busy}
-                    onClick={() =>
-                      run(
-                        "alt",
-                        () =>
-                          adminCall({
-                            action: "update_media_alt",
-                            id: product.id,
-                            media_id: m.id,
-                            alt: isSolution(m) ? title : SOLUTION_MEDIA_ALT,
-                          }),
-                        isSolution(m) ? "Now shown in the gallery" : "Marked as the solution video",
-                      )
-                    }
-                  >
-                    {isSolution(m) ? "Show in gallery" : "Mark as solution"}
-                  </Button>
-                )}
+            ))}
+
+            {builtin && placement.hidden && (
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => setBuiltinHidden(false)}
+                className="rounded-lg border border-dashed border-border/80 aspect-square flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-primary hover:border-primary/60 transition-colors font-body text-xs p-3 text-center"
+              >
+                <Play className="w-5 h-5" />
+                Exploded view is hidden — click to show it again
+              </button>
+            )}
+          </div>
+
+          {solutionMedia.length > 0 && (
+            <div className="space-y-2">
+              <p className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Solution video — shown under "Stuck? Watch the solution", not in the gallery
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {solutionMedia.map((m) => (
+                  <div key={m.id} className="rounded-lg overflow-hidden border border-destructive/50">
+                    <div className="relative aspect-square bg-muted">
+                      <Preview src={m.preview} status={m.status} />
+                      <MediaBadges m={m} index={-1} />
+                    </div>
+                    <div className="p-1.5 flex items-center gap-1">
+                      <Button size="sm" variant="ghost" className="flex-1 h-8 text-xs" disabled={!!busy} onClick={() => toggleSolution(m)}>
+                        Show in gallery
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!busy} aria-label="Delete" onClick={() => removeMedia(m)}>
+                        <Trash2 className="w-4 h-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );
 };
+
+type Tile = { kind: "media"; m: AdminMedia } | { kind: "builtin" };
 
 export default Admin;

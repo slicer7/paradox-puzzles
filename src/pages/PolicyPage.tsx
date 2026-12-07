@@ -27,7 +27,7 @@ const POLICIES: Record<string, Policy> = {
       {
         heading: "Processing time",
         body: [
-          "Every Paradox puzzle box is 3D-printed and inspected to order in our workshop. Orders are processed and shipped within 3–5 business days of purchase. You'll receive a confirmation email with tracking as soon as your order ships.",
+          "We keep Paradox puzzle boxes in stock, and every box is inspected in our workshop before it ships. Most orders ship the same or next business day. During unusually busy periods it can take up to 3–5 business days. You'll receive a confirmation email with tracking as soon as your order ships.",
         ],
       },
       {
@@ -42,7 +42,7 @@ const POLICIES: Record<string, Policy> = {
         heading: "Returns",
         body: [
           "Unopened boxes can be returned within 30 days of delivery for a full refund. To start a return, email paradoxpuzzlebox@gmail.com with your order number.",
-          "Because our puzzles are made to order, we ask that return shipping be covered by the customer unless the item arrived damaged or defective.",
+          "We ask that return shipping be covered by the customer unless the item arrived damaged or defective.",
         ],
       },
       {

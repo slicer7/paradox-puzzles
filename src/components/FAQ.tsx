@@ -21,7 +21,7 @@ const FAQS = [
   },
   {
     q: "How long does shipping take?",
-    a: "Every box is printed and inspected to order, so orders ship within 3–5 business days. US delivery typically takes another 3–5 days. Orders of 2 or more boxes ship free; single-box shipping is calculated at checkout.",
+    a: "We keep puzzle boxes in stock, so most orders ship the same or next business day (during very busy periods it can take a little longer). US delivery typically takes 3–5 days after that. Orders of 2 or more boxes ship free; single-box shipping is calculated at checkout.",
   },
   {
     q: "Can I mix and match boxes for the bundle deals?",
