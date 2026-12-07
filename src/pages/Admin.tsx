@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { adminCall, fileToBase64, uploadProductVideo, AdminProduct, AdminReview, AdminMedia } from "@/lib/adminApi";
 import { SOLUTION_MEDIA_ALT } from "@/lib/shopify";
-import { BUNDLED_EXPLODED } from "@/lib/exploded";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -636,9 +635,6 @@ const MediaManager = ({ product, title }: { product: AdminProduct; title: string
   // ---- What customers see, in order (solution videos are listed separately) ----
   const solutionMedia = media.filter(isSolution);
   const tiles: Tile[] = media.filter((m) => !isSolution(m)).map((m) => ({ kind: "media", m }));
-  // The site's built-in exploded-view render is a stand-in until a real video is uploaded here.
-  const standIn = BUNDLED_EXPLODED[product.handle];
-  const usingStandIn = !!standIn && !tiles.some((t) => t.m.type === "VIDEO" || t.m.type === "EXTERNAL_VIDEO");
 
   /** Persist a new gallery order to Shopify. */
   const applyOrder = (next: Tile[], success?: string) =>
@@ -772,25 +768,6 @@ const MediaManager = ({ product, title }: { product: AdminProduct; title: string
         Mark a video as the <span className="text-foreground">solution</span> to move it out of the gallery and into
         the "Stuck? Watch the solution" section.
       </p>
-
-      {!loading && usingStandIn && (
-        <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 font-body text-sm space-y-1.5">
-          <p className="text-foreground font-medium">The exploded-view animation isn't uploaded yet</p>
-          <p className="text-muted-foreground text-xs leading-relaxed">
-            Customers currently see a built-in copy as the 2nd item, which can't be moved. Download it, then upload it
-            with <span className="text-foreground">Add video</span> above (or on the product in Shopify). Once it's
-            uploaded it replaces the built-in copy, shows in the Shopify admin, and can be moved like any photo.
-          </p>
-          <a
-            href={standIn.url}
-            download={`${product.handle}-exploded.mp4`}
-            className="inline-flex items-center gap-1.5 text-primary hover:underline text-xs font-medium"
-          >
-            <Film className="w-3.5 h-3.5" />
-            Download {product.handle}-exploded.mp4
-          </a>
-        </div>
-      )}
 
       {loading ? (
         <div className="py-8 flex justify-center">

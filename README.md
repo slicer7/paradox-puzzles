@@ -24,8 +24,8 @@ Single-box shipping uses the shipping rates in Shopify Admin → Settings → Sh
 - **Difficulty** and **typical solve time** are stored as Shopify tags (`difficulty-3`, `solve-time-15`).
 - **Photos & videos**: the first item is the main one. A video marked *solution* is hidden from the gallery
   and only shown under "Stuck? Watch the solution".
-- Exploded-view renders for The Pillar and The Monolith ship in `public/videos/` and are used on the homepage,
-  and on product pages until a video is uploaded for that box.
+- The product gallery shows exactly the product's media in Shopify, in Shopify's order. To add the exploded-view
+  animation, upload the video to the product in Shopify (renders are kept outside the repo).
 
 ---
 

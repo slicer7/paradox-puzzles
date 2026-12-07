@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Play, EyeOff } from "lucide-react";
 import { SOLUTION_MEDIA_ALT, type ShopifyMedia, type ShopifyProduct } from "@/lib/shopify";
-import { BUNDLED_EXPLODED, BUNDLED_EXPLODED_POSITION } from "@/lib/exploded";
 import { LazyVideo } from "./LazyVideo";
 import { cn } from "@/lib/utils";
 
@@ -40,18 +39,6 @@ export function productMedia(product: ShopifyProduct["node"]): { gallery: Galler
 
   if (gallery.length === 0) {
     gallery = product.images.edges.map(({ node }) => ({ kind: "image" as const, url: node.url, alt: node.altText || product.title }));
-  }
-
-  // Built-in exploded view: a stand-in only until a real video is uploaded to the product
-  // in Shopify — after that the uploaded video (in whatever position it was put) is used.
-  const bundled = BUNDLED_EXPLODED[product.handle];
-  if (bundled && !gallery.some((g) => g.kind === "video")) {
-    gallery.splice(Math.min(BUNDLED_EXPLODED_POSITION, gallery.length), 0, {
-      kind: "video",
-      url: bundled.url,
-      poster: bundled.poster,
-      alt: `${product.title} — exploded view of every part`,
-    });
   }
 
   const sol = media.find(isSolution);
