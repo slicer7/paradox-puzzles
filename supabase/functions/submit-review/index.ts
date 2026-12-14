@@ -29,6 +29,25 @@ const BodySchema = z.object({
   siteOrigin: z.string().trim().url().max(255),
 })
 
+const DEFAULT_ORIGIN = 'https://www.paradoxpuzzlebox.com'
+// Only our own sites may appear in the approve/reject links.
+function safeOrigin(input: string): string {
+  try {
+    const u = new URL(input)
+    const h = u.hostname
+    const ok =
+      (u.protocol === 'https:' &&
+        (h === 'paradoxpuzzlebox.com' ||
+          h === 'www.paradoxpuzzlebox.com' ||
+          h === 'paradoxpuzzlebox.lovable.app' ||
+          h === 'id-preview--dfe818bf-2525-4d51-8288-4d765817c7e4.lovable.app')) ||
+      (u.protocol === 'http:' && h === 'localhost')
+    return ok ? u.origin : DEFAULT_ORIGIN
+  } catch {
+    return DEFAULT_ORIGIN
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders })
   if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405)
@@ -84,7 +103,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'Failed to save review' }, 500)
   }
 
-  const origin = b.siteOrigin.replace(/\/$/, '')
+  const origin = safeOrigin(b.siteOrigin)
   const approveUrl = `${origin}/review-action?token=${token}&action=approve`
   const rejectUrl = `${origin}/review-action?token=${token}&action=reject`
 

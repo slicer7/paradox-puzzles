@@ -44,6 +44,10 @@ Deno.serve(async (req) => {
   }
 
   if (req.method === 'GET') {
+    // Only pending reviews expose their content; moderated ones report status only.
+    if (review.status !== 'pending') {
+      return jsonResponse({ review: { id: review.id, status: review.status } })
+    }
     return jsonResponse({ review })
   }
 
