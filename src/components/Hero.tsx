@@ -1,8 +1,8 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, Truck, Lock } from "lucide-react";
+import { ShieldCheck, Truck, Lock, Gift, Snowflake } from "lucide-react";
 import paradoxLogo from "@/assets/paradox-logo.webp";
-import { OFFER, christmasSaleActive, offerDescription } from "@/lib/offers";
+import { OFFER, christmasSaleActive } from "@/lib/offers";
 
 const TRUST_ITEMS = [
   { icon: Truck, label: `Free shipping on ${OFFER.freeShippingQty}+ boxes` },
@@ -12,10 +12,17 @@ const TRUST_ITEMS = [
 
 export const Hero = () => {
   return (
-    <section className="relative overflow-hidden pt-36 pb-16 md:pt-44 md:pb-24">
+    <section className={`relative overflow-hidden pt-36 pb-16 md:pt-44 md:pb-24 ${christmasSaleActive() ? "christmas-hero" : ""}`}>
       {/* Background */}
       <div className="absolute inset-0 geometric-pattern" />
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background" />
+      {christmasSaleActive() && (
+        <div aria-hidden="true">
+          <div className="christmas-snow" />
+          <span className="christmas-ornament hidden md:block left-[10%]" />
+          <span className="christmas-ornament hidden md:block left-[88%] !h-28" />
+        </div>
+      )}
 
       <div className="container mx-auto px-4 relative z-10">
         <motion.div
@@ -38,7 +45,14 @@ export const Hero = () => {
 
           <p className="kicker mb-4">3D-Printed Puzzle Boxes</p>
           {christmasSaleActive() && (
-            <p className="font-display text-2xl sm:text-3xl text-primary font-bold mb-5">{offerDescription()}</p>
+            <div className="christmas-sale-card rounded-2xl max-w-lg mx-auto mb-8 px-5 py-5 sm:px-8 sm:py-6 relative">
+              <p className="flex items-center justify-center gap-2 text-primary font-body text-[11px] sm:text-xs tracking-[0.2em] uppercase font-semibold mb-2">
+                <Snowflake className="w-4 h-4" /> A little Christmas magic <Snowflake className="w-4 h-4" />
+              </p>
+              <p className="font-display text-5xl sm:text-6xl font-bold text-gradient-gold">50% <span className="text-3xl sm:text-4xl">OFF</span></p>
+              <p className="font-display text-lg sm:text-xl text-foreground mt-2">Every puzzle. Every gift.</p>
+              <p className="font-body text-xs sm:text-sm text-muted-foreground mt-3">Our Christmas sale ends December 25 · Applied at checkout</p>
+            </div>
           )}
           <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight mb-6">
             The gift they have to <span className="text-gradient-gold">solve first</span>
@@ -54,7 +68,7 @@ export const Hero = () => {
               size="lg"
               className="bg-primary text-primary-foreground hover:bg-gold-light font-body font-semibold text-base px-8 py-6 glow-gold"
             >
-              <a href="#collection">Shop Puzzle Boxes</a>
+              <a href="#collection">{christmasSaleActive() && <Gift className="w-4 h-4 mr-2" />}{christmasSaleActive() ? "Shop Christmas Gifts" : "Shop Puzzle Boxes"}</a>
             </Button>
             <Button
               asChild

@@ -6,6 +6,10 @@
 
 @layer base {
   :root {
+    --festive: 351 61% 34%;
+    --festive-foreground: 40 35% 95%;
+    --festive-pine: 158 38% 17%;
+    --festive-snow: 40 35% 95%;
     --background: 0 0% 4%;
     --foreground: 40 15% 94%;
 
@@ -80,6 +84,16 @@
     --sidebar-border: 40 12% 18%;
     --sidebar-ring: 43 74% 52%;
   }
+
+  body.christmas-theme {
+    --background: 156 24% 5%;
+    --card: 155 19% 9%;
+    --popover: 155 19% 9%;
+    --secondary: 154 23% 12%;
+    --muted: 155 15% 15%;
+    --border: 150 16% 21%;
+    --input: 155 15% 15%;
+  }
 }
 
 @layer base {
@@ -120,6 +134,70 @@
 }
 
 @layer components {
+  .christmas-announcement {
+    background: linear-gradient(100deg, hsl(var(--festive-pine)), hsl(var(--festive)), hsl(var(--festive-pine)));
+    color: hsl(var(--festive-foreground));
+    border-bottom: 1px solid hsl(var(--gold) / 0.45);
+  }
+
+  .christmas-hero {
+    background: radial-gradient(ellipse at 15% 30%, hsl(var(--festive-pine) / 0.6), transparent 50%),
+      radial-gradient(ellipse at 85% 35%, hsl(var(--festive) / 0.2), transparent 50%);
+  }
+
+  .christmas-snow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(circle, hsl(var(--festive-snow) / 0.45) 1px, transparent 1.5px),
+      radial-gradient(circle, hsl(var(--gold) / 0.4) 1px, transparent 2px);
+    background-size: 109px 137px, 173px 193px;
+    background-position: 20px 35px, 80px 95px;
+    mask-image: linear-gradient(to bottom, transparent, black 15%, black 70%, transparent);
+  }
+
+  .christmas-ornament {
+    position: absolute;
+    top: 96px;
+    width: 76px;
+    height: 180px;
+    pointer-events: none;
+    border-left: 1px solid hsl(var(--gold) / 0.5);
+  }
+  .christmas-ornament::before {
+    content: "";
+    position: absolute;
+    left: -30px;
+    bottom: -40px;
+    width: 60px;
+    height: 70px;
+    border-radius: 50%;
+    border: 1px solid hsl(var(--gold) / 0.65);
+    background: repeating-linear-gradient(90deg, transparent 0 12px, hsl(var(--gold) / 0.2) 13px 14px),
+      radial-gradient(circle at 30% 25%, hsl(var(--festive) / 0.7), hsl(var(--festive)));
+    box-shadow: 0 10px 35px hsl(var(--festive) / 0.2);
+  }
+  .christmas-ornament::after {
+    content: "";
+    position: absolute;
+    left: -8px;
+    bottom: 25px;
+    width: 16px;
+    height: 9px;
+    background: hsl(var(--gold));
+    border-radius: 3px 3px 0 0;
+  }
+
+  .christmas-sale-card {
+    background: linear-gradient(135deg, hsl(var(--festive-pine) / 0.7), hsl(var(--background)), hsl(var(--festive) / 0.25));
+    border: 1px solid hsl(var(--gold) / 0.4);
+    box-shadow: 0 16px 60px hsl(var(--background) / 0.4);
+  }
+  .christmas-ribbon {
+    background: hsl(var(--festive));
+    color: hsl(var(--festive-foreground));
+    border: 1px solid hsl(var(--gold) / 0.45);
+  }
   .glass-card {
     @apply bg-card/80 backdrop-blur-sm border border-border/50;
   }

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ShoppingCart, Loader2 } from "lucide-react";
+import { ShoppingCart, Loader2, Gift } from "lucide-react";
 import { ShopifyProduct } from "@/lib/shopify";
 import { useCartStore } from "@/stores/cartStore";
 import { formatPrice } from "@/lib/utils";
@@ -64,6 +64,11 @@ export const ProductCard = ({ product, index }: ProductCardProps) => {
       <Link to={`/product/${node.handle}`} className="group block">
         <div className="relative overflow-hidden rounded-xl bg-card border border-border/50 transition-all duration-300 group-hover:border-primary/50 group-hover:glow-gold-subtle">
           {/* Image */}
+          {christmasSaleActive() && (
+            <span className="christmas-ribbon absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-body text-xs font-semibold shadow-lg">
+              <Gift className="w-3.5 h-3.5" /> Christmas · 50% off
+            </span>
+          )}
           <div className="aspect-[4/5] overflow-hidden bg-muted">
             {image ? (
               <img

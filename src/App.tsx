@@ -12,6 +12,7 @@ import PolicyPage from "./pages/PolicyPage";
 import NotFound from "./pages/NotFound";
 import { CartDrawer } from "@/components/CartDrawer";
 import { useCartStore } from "@/stores/cartStore";
+import { christmasSaleActive } from "@/lib/offers";
 
 // Owner-only and email-link pages load on demand, so their code never ships to shoppers.
 const Admin = lazy(() => import("./pages/Admin"));
@@ -36,6 +37,10 @@ const PageLoader = () => (
 
 const AppContent = () => {
   useCartSync();
+  useEffect(() => {
+    document.body.classList.toggle("christmas-theme", christmasSaleActive());
+    return () => document.body.classList.remove("christmas-theme");
+  }, []);
 
   return (
     <BrowserRouter>

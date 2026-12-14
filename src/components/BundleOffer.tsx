@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Check, Package, Truck, Sparkles } from "lucide-react";
+import { Check, Package, Truck, Sparkles, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OFFER, christmasSaleActive, offerDescription } from "@/lib/offers";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,8 @@ const TIERS = [
 
 /** Homepage explainer for the quantity deals. The deal counts every box in the cart. */
 export const BundleOffer = () => (
-  <section id="bundles" className="py-16 md:py-24 bg-secondary/20 border-y border-border/40 scroll-mt-24">
+  <section id="bundles" className={`py-16 md:py-24 bg-secondary/20 border-y border-border/40 scroll-mt-24 relative overflow-hidden ${christmasSaleActive() ? "christmas-hero" : ""}`}>
+    {christmasSaleActive() && <div className="christmas-snow" aria-hidden="true" />}
     <div className="container mx-auto px-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -39,7 +40,7 @@ export const BundleOffer = () => (
         transition={{ duration: 0.6 }}
         className="text-center mb-10 md:mb-12"
       >
-        <p className="kicker mb-3">Bundle &amp; Save</p>
+        <p className="kicker mb-3 inline-flex items-center gap-2">{christmasSaleActive() && <Gift className="w-4 h-4" />}{christmasSaleActive() ? "Give a little mystery" : "Bundle & Save"}</p>
         <h2 className="font-display text-3xl md:text-5xl font-bold text-gradient-gold mb-4">
           {christmasSaleActive() ? "Christmas Sale · 50% Off" : "One for them, one for you"}
         </h2>
@@ -58,6 +59,7 @@ export const BundleOffer = () => (
             transition={{ duration: 0.5, delay: i * 0.08 }}
             className={cn(
               "relative rounded-2xl border bg-card p-6 flex flex-col",
+              christmasSaleActive() && "christmas-sale-card",
               tier.highlight ? "border-primary glow-gold md:-translate-y-2" : "border-border/60",
             )}
           >

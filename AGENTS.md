@@ -1,3 +1,4 @@
 # Project rules
+- Seasonal Christmas presentation uses semantic festive tokens and CSS ornamentation, preserving the logo and dark luxury identity; activate it with the shared promotion window so it ends with the sale.
 - Keep dated promotions and delivery cutoffs in `src/lib/offers.ts` so every storefront display shares the same eligibility and expiration.
 - Apply the active seasonal Shopify discount code to new and existing carts; use Shopify's returned allocations for payable cart totals so estimates cannot masquerade as actual discounts.

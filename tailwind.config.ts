@@ -18,6 +18,12 @@ export default {
         body: ["Inter", "system-ui", "sans-serif"],
       },
       colors: {
+        festive: {
+          DEFAULT: "hsl(var(--festive))",
+          foreground: "hsl(var(--festive-foreground))",
+          pine: "hsl(var(--festive-pine))",
+          snow: "hsl(var(--festive-snow))",
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

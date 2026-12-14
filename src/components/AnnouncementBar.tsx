@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Gift, Truck } from "lucide-react";
-import { HOLIDAY, holidayBannerActive, offerDescription } from "@/lib/offers";
+import { Gift, Truck, Snowflake } from "lucide-react";
+import { HOLIDAY, holidayBannerActive, offerDescription, christmasSaleActive } from "@/lib/offers";
 
 /** Thin offer strip above the nav. On phones the messages rotate; on desktop they sit side by side. */
 export const AnnouncementBar = () => {
@@ -9,8 +9,8 @@ export const AnnouncementBar = () => {
       ? [{ icon: Gift, text: `Order by ${HOLIDAY.label} for Christmas delivery` }]
       : []),
     {
-      icon: Truck,
-      text: offerDescription(),
+      icon: christmasSaleActive() ? Snowflake : Truck,
+      text: christmasSaleActive() ? "Christmas Sale · 50% off everything · Ends Dec 25" : offerDescription(),
     },
   ];
   const [i, setI] = useState(0);
@@ -22,7 +22,7 @@ export const AnnouncementBar = () => {
   }, [messages.length]);
 
   return (
-    <div className="h-8 bg-primary text-primary-foreground text-xs sm:text-[13px] font-body font-semibold">
+    <div className={`h-8 text-[11px] sm:text-[13px] font-body font-semibold ${christmasSaleActive() ? "christmas-announcement" : "bg-primary text-primary-foreground"}`}>
       {/* Mobile: one message at a time */}
       <div className="sm:hidden relative h-full flex items-center justify-center px-3">
         {messages.map(({ icon: Icon, text }, idx) => (
