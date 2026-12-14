@@ -1,29 +1,29 @@
 import { motion } from "framer-motion";
 import { Check, Package, Truck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { OFFER } from "@/lib/offers";
+import { OFFER, christmasSaleActive, offerDescription } from "@/lib/offers";
 import { cn } from "@/lib/utils";
 
 const TIERS = [
   {
     qty: "1 box",
     title: "Single",
-    perks: ["Any puzzle box", "Shipping calculated at checkout"],
+    perks: ["Any puzzle box", ...(christmasSaleActive() ? ["50% off through Christmas"] : []), "Shipping calculated at checkout"],
     icon: Package,
   },
   {
     qty: `${OFFER.freeShippingQty} boxes`,
     title: "Gift pair",
     badge: "Most popular",
-    perks: ["Mix & match any boxes", "Free shipping"],
+    perks: ["Mix & match any boxes", ...(christmasSaleActive() ? ["50% off through Christmas"] : []), "Free shipping"],
     icon: Truck,
     highlight: true,
   },
   {
     qty: `${OFFER.discountQty}+ boxes`,
     title: "Puzzle collector",
-    badge: `Save ${OFFER.discountPct}%`,
-    perks: ["Mix & match any boxes", "Free shipping", `${OFFER.discountPct}% off everything`],
+    badge: `Save ${christmasSaleActive() ? 50 : OFFER.discountPct}%`,
+    perks: ["Mix & match any boxes", "Free shipping", `${christmasSaleActive() ? 50 : OFFER.discountPct}% off everything`],
     icon: Sparkles,
   },
 ];
@@ -41,11 +41,10 @@ export const BundleOffer = () => (
       >
         <p className="kicker mb-3">Bundle &amp; Save</p>
         <h2 className="font-display text-3xl md:text-5xl font-bold text-gradient-gold mb-4">
-          One for them, one for you
+          {christmasSaleActive() ? "Christmas Sale · 50% Off" : "One for them, one for you"}
         </h2>
         <p className="font-body text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-          Mix any boxes you like — the deal counts everything in your cart, so two different
-          puzzles still count as a pair.
+          {christmasSaleActive() ? `${offerDescription()}. Any box, any quantity — no code needed.` : "Mix any boxes you like — the deal counts everything in your cart, so two different puzzles still count as a pair."}
         </p>
       </motion.div>
 

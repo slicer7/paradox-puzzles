@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import NotFound from "./NotFound";
+import { christmasSaleActive } from "@/lib/offers";
 
 interface PolicySection {
   heading: string;
@@ -34,7 +35,7 @@ const POLICIES: Record<string, Policy> = {
         heading: "Shipping rates & delivery",
         body: [
           "Orders of 2 or more puzzle boxes ship free within the US. Single-box orders ship at a rate calculated at checkout.",
-          "Orders of 3 or more boxes also get 10% off. You can mix and match any boxes — the deal counts every box in your order.",
+          christmasSaleActive() ? "Christmas sale: 50% off everything through December 25, 2026. Applied automatically at checkout; cannot be combined with the usual 10% bundle discount." : "Orders of 3 or more boxes also get 10% off. You can mix and match any boxes — the deal counts every box in your order.",
           "US delivery typically takes 3–5 business days after your order ships. We currently ship within the United States; if you're outside the US and would like to order, email us and we'll see what we can do.",
         ],
       },

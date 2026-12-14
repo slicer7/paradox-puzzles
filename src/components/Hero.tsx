@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, Truck, Lock } from "lucide-react";
 import paradoxLogo from "@/assets/paradox-logo.webp";
-import { OFFER } from "@/lib/offers";
+import { OFFER, christmasSaleActive, offerDescription } from "@/lib/offers";
 
 const TRUST_ITEMS = [
   { icon: Truck, label: `Free shipping on ${OFFER.freeShippingQty}+ boxes` },
@@ -37,6 +37,9 @@ export const Hero = () => {
           </div>
 
           <p className="kicker mb-4">3D-Printed Puzzle Boxes</p>
+          {christmasSaleActive() && (
+            <p className="font-display text-2xl sm:text-3xl text-primary font-bold mb-5">{offerDescription()}</p>
+          )}
           <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight mb-6">
             The gift they have to <span className="text-gradient-gold">solve first</span>
           </h1>

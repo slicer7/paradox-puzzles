@@ -7,20 +7,22 @@ import { useCartStore } from "@/stores/cartStore";
 import { useProducts } from "@/hooks/useProducts";
 import { formatPrice, cn } from "@/lib/utils";
 import { trackAddToCart, trackInitiateCheckout } from "@/lib/fbq";
-import { HOLIDAY, OFFER, holidayBannerActive, nextTierNudge, tierFor } from "@/lib/offers";
+import { HOLIDAY, OFFER, holidayBannerActive, nextTierNudge, tierFor, christmasSaleActive, offerDescription } from "@/lib/offers";
 
 /** Progress toward free shipping (2) and 10% off (3). */
 const TierProgress = ({ qty }: { qty: number }) => {
   const nudge = nextTierNudge(qty);
-  const pct = Math.min(qty / OFFER.discountQty, 1) * 100;
+  const sale = christmasSaleActive();
+  const targetQty = sale ? OFFER.freeShippingQty : OFFER.discountQty;
+  const pct = Math.min(qty / targetQty, 1) * 100;
   const steps = [
     { at: OFFER.freeShippingQty, label: "Free shipping", icon: Truck },
-    { at: OFFER.discountQty, label: `${OFFER.discountPct}% off`, icon: Sparkles },
+    ...(!sale ? [{ at: OFFER.discountQty, label: `${OFFER.discountPct}% off`, icon: Sparkles }] : []),
   ];
   return (
     <div className="rounded-xl border border-border/60 bg-background/40 p-4">
       <p className={cn("font-body text-sm font-medium mb-3", nudge ? "text-foreground" : "text-primary")}>
-        {nudge ?? `You've unlocked free shipping + ${OFFER.discountPct}% off!`}
+        {nudge ?? `You've unlocked free shipping + ${sale ? 50 : OFFER.discountPct}% off!`}
       </p>
       <div className="relative h-2 rounded-full bg-secondary">
         <div className="absolute inset-y-0 left-0 rounded-full bg-primary transition-all duration-500" style={{ width: `${pct}%` }} />
@@ -30,7 +32,7 @@ const TierProgress = ({ qty }: { qty: number }) => {
           const done = qty >= at;
           // Each label ends at its marker (right-aligned), so neighbouring labels never overlap.
           return (
-            <div key={at} className="absolute flex flex-col items-end" style={{ right: `${100 - (at / OFFER.discountQty) * 100}%` }}>
+            <div key={at} className="absolute flex flex-col items-end" style={{ right: `${100 - (at / targetQty) * 100}%` }}>
               <span
                 className={cn(
                   "w-5 h-5 -mt-[18px] -mr-2.5 rounded-full border-2 flex items-center justify-center bg-card",
@@ -112,7 +114,7 @@ export const CartDrawer = () => {
             <ShoppingCart className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-muted-foreground font-body mb-1">Your cart is empty</p>
             <p className="text-muted-foreground font-body text-sm mb-6">
-              Any {OFFER.freeShippingQty} boxes ship free — {OFFER.discountQty}+ save {OFFER.discountPct}%.
+              {offerDescription()}
             </p>
             <Button asChild onClick={closeCart} className="bg-primary text-primary-foreground hover:bg-gold-light font-body font-semibold">
               <Link to="/#collection">Browse puzzles</Link>
@@ -122,6 +124,7 @@ export const CartDrawer = () => {
           <>
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
               <TierProgress qty={totalItems} />
+              {christmasSaleActive() && <p className="font-body text-sm font-semibold text-primary">{offerDescription()}</p>}
 
               {items.map((item) => (
                 <div key={item.variantId} className="flex gap-3 p-3 rounded-lg bg-background/40 border border-border/50">
@@ -202,7 +205,7 @@ export const CartDrawer = () => {
               </div>
               {shopifyDiscount > 0 && (
                 <div className="flex justify-between font-body text-sm text-primary">
-                  <span>Bundle discount</span>
+                  <span>{christmasSaleActive() ? "Christmas discount (50%)" : "Bundle discount"}</span>
                   <span>−{formatPrice(shopifyDiscount, currency)}</span>
                 </div>
               )}

@@ -3,7 +3,7 @@ import { Check, Loader2, Minus, Plus, ShoppingCart, Truck, Sparkles } from "luci
 import { Button } from "@/components/ui/button";
 import type { ShopifyProduct } from "@/lib/shopify";
 import { useCartStore } from "@/stores/cartStore";
-import { OFFER, bundleTotal, tierFor } from "@/lib/offers";
+import { OFFER, bundleTotal, tierFor, christmasSaleActive } from "@/lib/offers";
 import { formatPrice, cn } from "@/lib/utils";
 import { trackAddToCart } from "@/lib/fbq";
 
@@ -148,9 +148,9 @@ export const BundlePicker = ({ bundle, product, allProducts }: { bundle: Bundle;
   const choices = allProducts.length ? allProducts.map((p) => p.node) : [product];
 
   const tiers = [
-    { n: 1, label: "1 box", perk: null as string | null },
-    { n: 2, label: "2 boxes", perk: "Free shipping", badge: "Most popular" },
-    { n: 3, label: `${OFFER.discountQty}+ boxes`, perk: `Save ${OFFER.discountPct}% + free shipping` },
+    { n: 1, label: "1 box", perk: christmasSaleActive() ? "50% off through Christmas" : null as string | null },
+    { n: 2, label: "2 boxes", perk: christmasSaleActive() ? "50% off + free shipping" : "Free shipping", badge: "Most popular" },
+    { n: 3, label: `${OFFER.discountQty}+ boxes`, perk: `Save ${christmasSaleActive() ? 50 : OFFER.discountPct}% + free shipping` },
   ];
   const activeTier = bundle.count >= 3 ? 3 : bundle.count;
 
@@ -165,7 +165,7 @@ export const BundlePicker = ({ bundle, product, allProducts }: { bundle: Bundle;
         {tiers.map((t) => {
           const active = activeTier === t.n;
           const full = unit * t.n;
-          const price = t.n >= OFFER.discountQty ? bundleTotal(full, t.n).total : full;
+          const price = bundleTotal(full, t.n).total;
           return (
             <button
               key={t.n}
@@ -207,7 +207,7 @@ export const BundlePicker = ({ bundle, product, allProducts }: { bundle: Bundle;
                   {t.n === 3 && "from "}
                   {formatPrice(price, currency)}
                 </span>
-                {t.n >= OFFER.discountQty && (
+                {price < full && (
                   <span className="block font-body text-xs text-muted-foreground line-through">{formatPrice(full, currency)}</span>
                 )}
               </span>

@@ -3,7 +3,7 @@ import { ProductCard } from "./ProductCard";
 import { DifficultyLadder } from "./DifficultyLadder";
 import { useProducts } from "@/hooks/useProducts";
 import { Loader2, Package } from "lucide-react";
-import { OFFER } from "@/lib/offers";
+import { OFFER, christmasSaleActive, offerDescription } from "@/lib/offers";
 
 export const ProductGrid = () => {
   const { data: products, isLoading, error } = useProducts();
@@ -21,8 +21,7 @@ export const ProductGrid = () => {
           <p className="kicker mb-3">The Collection</p>
           <h2 className="font-display text-4xl md:text-5xl font-bold text-gradient-gold mb-4">Puzzle Boxes</h2>
           <p className="font-body text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Pick by difficulty, mix and match — {OFFER.freeShippingQty} boxes ship free and {OFFER.discountQty}+ save{" "}
-            {OFFER.discountPct}%.
+            {christmasSaleActive() ? offerDescription() : `Pick by difficulty, mix and match — ${OFFER.freeShippingQty} boxes ship free and ${OFFER.discountQty}+ save ${OFFER.discountPct}%.`}
           </p>
         </motion.div>
 

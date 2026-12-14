@@ -15,9 +15,17 @@ actually applied, so if the "Bundle discount" line is missing, the Shopify disco
 
 Single-box shipping uses the shipping rates in Shopify Admin → Settings → Shipping and delivery.
 
+## Christmas sale
+
+The 2026 Christmas sale is 50% off all items through December 25 at 11:59:59 p.m. US Eastern time.
+Shopify price rule `1569870348376` / code `CHRISTMAS50` applies to every product with no minimum.
+The storefront automatically attaches the code to new and existing carts, replacing other codes
+while the sale is active to avoid stacking. The usual 10% off 3+ offer resumes after expiration.
+Shipping rates remain controlled by Shopify, including paid Priority/Express upgrades.
+
 ## Christmas banner
 
-`HOLIDAY` in `src/lib/offers.ts` — the banner hides itself after the cutoff date.
+`HOLIDAY` in `src/lib/offers.ts` — order by December 17 for Christmas delivery; the delivery banner hides after that date independently of the sale.
 
 ## Product extras (set in /admin)
 

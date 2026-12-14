@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Gift, Truck } from "lucide-react";
-import { HOLIDAY, OFFER, holidayBannerActive } from "@/lib/offers";
+import { HOLIDAY, holidayBannerActive, offerDescription } from "@/lib/offers";
 
 /** Thin offer strip above the nav. On phones the messages rotate; on desktop they sit side by side. */
 export const AnnouncementBar = () => {
@@ -10,7 +10,7 @@ export const AnnouncementBar = () => {
       : []),
     {
       icon: Truck,
-      text: `Free shipping on ${OFFER.freeShippingQty}+ boxes · ${OFFER.discountPct}% off ${OFFER.discountQty}+ — mix & match`,
+      text: offerDescription(),
     },
   ];
   const [i, setI] = useState(0);
@@ -28,7 +28,7 @@ export const AnnouncementBar = () => {
         {messages.map(({ icon: Icon, text }, idx) => (
           <span
             key={text}
-            className={`absolute inline-flex items-center gap-1.5 transition-opacity duration-500 ${
+            className={`absolute inset-x-2 justify-center text-center inline-flex items-center gap-1.5 transition-opacity duration-500 ${
               idx === i ? "opacity-100" : "opacity-0"
             }`}
             aria-hidden={idx !== i}

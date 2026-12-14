@@ -6,6 +6,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
+import { christmasSaleActive } from "@/lib/offers";
+
 const FAQS = [
   {
     q: "How hard are the puzzles to solve?",
@@ -25,7 +27,7 @@ const FAQS = [
   },
   {
     q: "Can I mix and match boxes for the bundle deals?",
-    a: "Yes. The deals count every box in your cart, whichever ones they are: any 2 boxes ship free, and 3 or more also get 10% off. You can build a mixed bundle right on any product page.",
+    a: christmasSaleActive() ? "Yes! Everything is 50% off through Christmas, including a single box. The discount is applied automatically at checkout and does not stack with the usual 10% bundle discount. Mix and match any boxes." : "Yes. The deals count every box in your cart, whichever ones they are: any 2 boxes ship free, and 3 or more also get 10% off. You can build a mixed bundle right on any product page.",
   },
   {
     q: "Which puzzle should I start with?",

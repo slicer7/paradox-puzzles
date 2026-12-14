@@ -9,6 +9,7 @@ import { trackAddToCart } from "@/lib/fbq";
 import { ProductRating, DifficultyMeter } from "@/components/Rating";
 import { getDifficulty, getSolveTime, solveTimeLabel } from "@/lib/difficulty";
 import { Clock } from "lucide-react";
+import { christmasSaleActive, bundleTotal } from "@/lib/offers";
 
 interface ProductCardProps {
   product: ShopifyProduct;
@@ -103,7 +104,8 @@ export const ProductCard = ({ product, index }: ProductCardProps) => {
 
             <div className="flex items-center justify-between pt-2">
               <span className="font-display text-xl font-bold text-primary">
-                {formatPrice(price.amount, price.currencyCode)}
+                {christmasSaleActive() && <span className="block font-body text-sm text-muted-foreground line-through">{formatPrice(price.amount, price.currencyCode)}</span>}
+                {formatPrice(bundleTotal(Number(price.amount), 1).total, price.currencyCode)}
               </span>
 
               <Button

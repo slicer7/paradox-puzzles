@@ -233,6 +233,7 @@ export const CART_QUERY = `
       totalQuantity
       cost { subtotalAmount { amount } totalAmount { amount } }
       discountAllocations { discountedAmount { amount } }
+      discountCodes { code applicable }
       lines(first: 100) { edges { node { discountAllocations { discountedAmount { amount } } } } }
     }
   }
@@ -249,6 +250,15 @@ export function cartDiscountTotal(cart: {
   const lineDiscounts = (cart.lines?.edges ?? []).reduce((s, e) => s + sum(e.node.discountAllocations), 0);
   return Math.round((sum(cart.discountAllocations) + lineDiscounts) * 100) / 100;
 }
+
+export const CART_DISCOUNT_CODES_UPDATE_MUTATION = `
+  mutation cartDiscountCodesUpdate($cartId: ID!, $discountCodes: [String!]!) {
+    cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) {
+      cart { id discountCodes { code applicable } }
+      userErrors { field message }
+    }
+  }
+`;
 
 export const CART_CREATE_MUTATION = `
   mutation cartCreate($input: CartInput!) {

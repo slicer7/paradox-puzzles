@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { CHRISTMAS_SALE, christmasSaleActive } from '@/lib/offers';
 import {
   ShopifyProduct,
   storefrontApiRequest,
   CART_QUERY,
   CART_CREATE_MUTATION,
+  CART_DISCOUNT_CODES_UPDATE_MUTATION,
   CART_LINES_ADD_MUTATION,
   CART_LINES_UPDATE_MUTATION,
   CART_LINES_REMOVE_MUTATION,
@@ -47,7 +49,7 @@ interface CartStore {
 
 async function createShopifyCart(item: CartItem): Promise<{ cartId: string; checkoutUrl: string; lineId: string } | null> {
   const data = await storefrontApiRequest(CART_CREATE_MUTATION, {
-    input: { lines: [{ quantity: item.quantity, merchandiseId: item.variantId }] },
+    input: { lines: [{ quantity: item.quantity, merchandiseId: item.variantId }], discountCodes: christmasSaleActive() ? [CHRISTMAS_SALE.code] : [] },
   });
 
   if (data?.data?.cartCreate?.userErrors?.length > 0) {
@@ -242,9 +244,21 @@ export const useCartStore = create<CartStore>()(
 
         set({ isSyncing: true });
         try {
-          const data = await storefrontApiRequest(CART_QUERY, { id: cartId });
+          let data = await storefrontApiRequest(CART_QUERY, { id: cartId });
           if (!data) return;
-          const cart = data?.data?.cart;
+          let cart = data?.data?.cart;
+          if (cart) {
+            const currentCodes: string[] = (cart.discountCodes ?? []).map((d: { code: string }) => d.code);
+            const desiredCodes = christmasSaleActive() ? [CHRISTMAS_SALE.code] : currentCodes.filter((code) => code.toUpperCase() !== CHRISTMAS_SALE.code);
+            if (JSON.stringify(currentCodes) !== JSON.stringify(desiredCodes)) {
+              const result = await storefrontApiRequest(CART_DISCOUNT_CODES_UPDATE_MUTATION, { cartId, discountCodes: desiredCodes });
+              if (result?.data?.cartDiscountCodesUpdate?.userErrors?.length) {
+                throw new Error("Unable to apply the Christmas discount");
+              }
+              data = await storefrontApiRequest(CART_QUERY, { id: cartId });
+              cart = data?.data?.cart;
+            }
+          }
           if (!cart || cart.totalQuantity === 0) clearCart();
           else set({ shopifyDiscount: cartDiscountTotal(cart) });
         } catch (error) {
