@@ -21,6 +21,11 @@ export function christmasSaleActive(now = new Date()): boolean {
   return now >= CHRISTMAS_SALE.startsAt && now <= CHRISTMAS_SALE.endsAt;
 }
 
+/** The largest displayed tier also allows customers to choose more boxes. */
+export function bundleQuantityTiers(now = new Date()): number[] {
+  return christmasSaleActive(now) ? [1, 2] : [1, 2, 3];
+}
+
 export function offerDescription(now = new Date()): string {
   return christmasSaleActive(now)
     ? "Limited time: 50% off everything through Christmas"

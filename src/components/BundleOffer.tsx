@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Check, Package, Truck, Sparkles, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { OFFER, christmasSaleActive, offerDescription } from "@/lib/offers";
+import { OFFER, christmasSaleActive, offerDescription, bundleQuantityTiers } from "@/lib/offers";
 import { cn } from "@/lib/utils";
 
 const TIERS = [
@@ -12,8 +12,8 @@ const TIERS = [
     icon: Package,
   },
   {
-    qty: `${OFFER.freeShippingQty} boxes`,
-    title: "Gift pair",
+    qty: `${OFFER.freeShippingQty}${christmasSaleActive() ? "+" : ""} boxes`,
+    title: christmasSaleActive() ? "Gift bundle" : "Gift pair",
     badge: "Most popular",
     perks: ["Mix & match any boxes", ...(christmasSaleActive() ? ["50% off through Christmas"] : []), "Free shipping"],
     icon: Truck,
@@ -49,8 +49,8 @@ export const BundleOffer = () => (
         </p>
       </motion.div>
 
-      <div className="grid gap-4 md:grid-cols-3 max-w-5xl mx-auto">
-        {TIERS.map((tier, i) => (
+      <div className={cn("grid gap-4 mx-auto", christmasSaleActive() ? "md:grid-cols-2 max-w-3xl" : "md:grid-cols-3 max-w-5xl")}>
+        {TIERS.slice(0, bundleQuantityTiers().length).map((tier, i) => (
           <motion.div
             key={tier.title}
             initial={{ opacity: 0, y: 20 }}

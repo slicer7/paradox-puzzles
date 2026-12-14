@@ -3,7 +3,7 @@ import { Check, Loader2, Minus, Plus, ShoppingCart, Truck, Sparkles } from "luci
 import { Button } from "@/components/ui/button";
 import type { ShopifyProduct } from "@/lib/shopify";
 import { useCartStore } from "@/stores/cartStore";
-import { OFFER, bundleTotal, tierFor, christmasSaleActive } from "@/lib/offers";
+import { OFFER, bundleTotal, tierFor, christmasSaleActive, bundleQuantityTiers } from "@/lib/offers";
 import { formatPrice, cn } from "@/lib/utils";
 import { trackAddToCart } from "@/lib/fbq";
 
@@ -146,13 +146,16 @@ export const BundlePicker = ({ bundle, product, allProducts }: { bundle: Bundle;
   const unit = parseFloat(product.variants.edges[0]?.node.price.amount ?? product.priceRange.minVariantPrice.amount);
   const currency = product.priceRange.minVariantPrice.currencyCode;
   const choices = allProducts.length ? allProducts.map((p) => p.node) : [product];
+  const sale = christmasSaleActive();
+  const quantityTiers = bundleQuantityTiers();
+  const largestTier = quantityTiers[quantityTiers.length - 1];
 
   const tiers = [
     { n: 1, label: "1 box", perk: christmasSaleActive() ? "50% off through Christmas" : null as string | null },
-    { n: 2, label: "2 boxes", perk: christmasSaleActive() ? "50% off + free shipping" : "Free shipping", badge: "Most popular" },
+    { n: 2, label: sale ? "2+ boxes" : "2 boxes", perk: sale ? "50% off + free shipping" : "Free shipping", badge: "Most popular" },
     { n: 3, label: `${OFFER.discountQty}+ boxes`, perk: `Save ${christmasSaleActive() ? 50 : OFFER.discountPct}% + free shipping` },
-  ];
-  const activeTier = bundle.count >= 3 ? 3 : bundle.count;
+  ].filter((tier) => quantityTiers.includes(tier.n));
+  const activeTier = Math.min(bundle.count, largestTier);
 
   return (
     <div className="space-y-4">
@@ -172,7 +175,7 @@ export const BundlePicker = ({ bundle, product, allProducts }: { bundle: Bundle;
               type="button"
               role="radio"
               aria-checked={active}
-              onClick={() => bundle.setCount(t.n === 3 ? Math.max(3, bundle.count) : t.n)}
+              onClick={() => bundle.setCount(t.n === largestTier ? Math.max(largestTier, bundle.count) : t.n)}
               className={cn(
                 "relative flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition-colors",
                 active ? "border-primary bg-primary/5" : "border-border hover:border-primary/50",
@@ -204,7 +207,7 @@ export const BundlePicker = ({ bundle, product, allProducts }: { bundle: Bundle;
               </span>
               <span className="text-right">
                 <span className="block font-display text-lg font-bold text-foreground">
-                  {t.n === 3 && "from "}
+                  {t.n === largestTier && "from "}
                   {formatPrice(price, currency)}
                 </span>
                 {price < full && (
@@ -216,11 +219,11 @@ export const BundlePicker = ({ bundle, product, allProducts }: { bundle: Bundle;
         })}
       </div>
 
-      {activeTier === 3 && (
+      {activeTier === largestTier && (
         <div className="flex items-center justify-between rounded-lg border border-border/60 bg-card px-4 py-2">
           <span className="font-body text-sm text-foreground">Number of boxes</span>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => bundle.setCount(Math.max(3, bundle.count - 1))} disabled={bundle.count <= 3} aria-label="Fewer boxes">
+            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => bundle.setCount(Math.max(largestTier, bundle.count - 1))} disabled={bundle.count <= largestTier} aria-label="Fewer boxes">
               <Minus className="w-4 h-4" />
             </Button>
             <span className="w-6 text-center font-body font-semibold">{bundle.count}</span>
