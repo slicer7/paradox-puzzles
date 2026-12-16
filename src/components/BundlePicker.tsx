@@ -6,6 +6,7 @@ import { useCartStore } from "@/stores/cartStore";
 import { OFFER, bundleTotal, tierFor, christmasSaleActive, bundleQuantityTiers } from "@/lib/offers";
 import { formatPrice, cn } from "@/lib/utils";
 import { trackAddToCart } from "@/lib/fbq";
+import { ProductStock } from "@/components/ProductStock";
 
 type Node = ShopifyProduct["node"];
 type Variant = Node["variants"]["edges"][number]["node"];
@@ -277,11 +278,14 @@ export const BundlePicker = ({ bundle, product, allProducts }: { bundle: Bundle;
                 )}
 
                 <ColorSwatches node={node} value={slot.variantIdx} onChange={(v) => bundle.setSlot(i, { variantIdx: v })} />
+                <ProductStock product={node} selectedVariantId={node.variants.edges[slot.variantIdx]?.node.id} />
               </div>
             );
           })}
         </div>
       )}
+
+      {bundle.count === 1 && product.variants.edges.length === 1 && <ProductStock product={product} />}
 
       {/* Total + add */}
       <div className="space-y-3">

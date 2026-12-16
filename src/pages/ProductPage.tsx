@@ -27,6 +27,8 @@ const ProductPage = () => {
     queryKey: ["product", handle],
     queryFn: () => fetchProductByHandle(handle!),
     enabled: !!handle,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
   });
 
   useEffect(() => {
@@ -177,7 +179,9 @@ const ProductView = ({ product }: { product: ShopifyProduct["node"] }) => {
                 )}
                 <li className="flex items-center gap-2.5 text-sm text-muted-foreground font-body">
                   <Package className="w-4 h-4 text-primary flex-shrink-0" />
-                  In stock — usually ships the same or next business day
+                  {product.variants.edges.some((v) => v.node.availableForSale)
+                    ? "Usually ships the same or next business day"
+                    : "Currently sold out"}
                 </li>
                 <li className="flex items-center gap-2.5 text-sm text-muted-foreground font-body">
                   <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0" />

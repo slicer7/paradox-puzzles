@@ -10,6 +10,7 @@ import { ProductRating, DifficultyMeter } from "@/components/Rating";
 import { getDifficulty, getSolveTime, solveTimeLabel } from "@/lib/difficulty";
 import { Clock } from "lucide-react";
 import { christmasSaleActive, bundleTotal } from "@/lib/offers";
+import { ProductStock } from "@/components/ProductStock";
 
 interface ProductCardProps {
   product: ShopifyProduct;
@@ -91,6 +92,7 @@ export const ProductCard = ({ product, index }: ProductCardProps) => {
             </h3>
 
             <ProductRating handle={node.handle} />
+            <ProductStock product={node} />
             {(difficulty || solveTime) && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 {difficulty && <DifficultyMeter value={difficulty} />}

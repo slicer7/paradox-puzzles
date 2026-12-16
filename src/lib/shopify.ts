@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 
-const SHOPIFY_API_VERSION = '2025-07';
+const SHOPIFY_API_VERSION = '2026-10';
 const SHOPIFY_STORE_PERMANENT_DOMAIN = 'smepzx-ym.myshopify.com';
 const SHOPIFY_STOREFRONT_URL = `https://${SHOPIFY_STORE_PERMANENT_DOMAIN}/api/${SHOPIFY_API_VERSION}/graphql.json`;
 const SHOPIFY_STOREFRONT_TOKEN = 'a97596458feb0faf507c5e9917ab0abd';
@@ -40,6 +40,7 @@ export interface ShopifyProduct {
             currencyCode: string;
           };
           availableForSale: boolean;
+          quantityAvailable?: number | null;
           selectedOptions: Array<{
             name: string;
             value: string;
@@ -82,7 +83,7 @@ const MEDIA_FIELDS = `
   }
 `;
 
-export async function storefrontApiRequest(query: string, variables: Record<string, unknown> = {}) {
+export async function storefrontApiRequest(query: string, variables: Record<string, unknown> = {}, inventoryFallback = false) {
   const response = await fetch(SHOPIFY_STOREFRONT_URL, {
     method: 'POST',
     headers: {
@@ -107,6 +108,12 @@ export async function storefrontApiRequest(query: string, variables: Record<stri
   }
 
   const data = await response.json();
+
+  // Some storefront tokens cannot read inventory. Keep the catalog usable without inventing counts.
+  if (inventoryFallback && data.errors?.some((e: { extensions?: { code?: string }; path?: string[] }) =>
+    e.extensions?.code === 'ACCESS_DENIED' && e.path?.includes('quantityAvailable'))) {
+    return storefrontApiRequest(query.replace(/\bquantityAvailable\b/g, ''), variables);
+  }
   
   if (data.errors) {
     throw new Error(`Error calling Shopify: ${data.errors.map((e: { message: string }) => e.message).join(', ')}`);
@@ -150,6 +157,7 @@ const STOREFRONT_QUERY = `
                   currencyCode
                 }
                 availableForSale
+                quantityAvailable
                 selectedOptions {
                   name
                   value
@@ -200,6 +208,7 @@ const PRODUCT_BY_HANDLE_QUERY = `
               currencyCode
             }
             availableForSale
+            quantityAvailable
             selectedOptions {
               name
               value
@@ -216,12 +225,12 @@ const PRODUCT_BY_HANDLE_QUERY = `
 `;
 
 export async function fetchProducts(first: number = 12): Promise<ShopifyProduct[]> {
-  const data = await storefrontApiRequest(STOREFRONT_QUERY, { first });
+  const data = await storefrontApiRequest(STOREFRONT_QUERY, { first }, true);
   return data?.data?.products?.edges || [];
 }
 
 export async function fetchProductByHandle(handle: string): Promise<ShopifyProduct['node'] | null> {
-  const data = await storefrontApiRequest(PRODUCT_BY_HANDLE_QUERY, { handle });
+  const data = await storefrontApiRequest(PRODUCT_BY_HANDLE_QUERY, { handle }, true);
   return data?.data?.product || null;
 }
 
