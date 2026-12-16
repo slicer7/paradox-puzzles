@@ -224,14 +224,46 @@ const PRODUCT_BY_HANDLE_QUERY = `
   }
 `;
 
+type VariantEdges = ShopifyProduct['node']['variants'];
+
+/**
+ * The storefront token cannot read inventory counts, so fill them in from the store's own app.
+ * Shopify's availableForSale stays the source of truth for sold out; a failed lookup leaves counts unknown.
+ */
+async function withStockCounts<T extends { variants?: VariantEdges }>(products: T[]): Promise<T[]> {
+  const variants = products.flatMap((p) => p?.variants?.edges ?? []).map((e) => e.node);
+  if (!variants.some((v) => v.id && typeof v.quantityAvailable !== 'number')) return products;
+  try {
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/stock-levels`, {
+      headers: {
+        apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+      },
+    });
+    if (!res.ok) return products;
+    const { stock } = (await res.json()) as { stock?: Record<string, number> };
+    if (!stock) return products;
+    for (const v of variants) {
+      if (typeof v.quantityAvailable !== 'number' && typeof stock[v.id] === 'number') v.quantityAvailable = stock[v.id];
+    }
+  } catch {
+    // Counts stay unknown; the catalog still works.
+  }
+  return products;
+}
+
 export async function fetchProducts(first: number = 12): Promise<ShopifyProduct[]> {
   const data = await storefrontApiRequest(STOREFRONT_QUERY, { first }, true);
-  return data?.data?.products?.edges || [];
+  const edges: ShopifyProduct[] = data?.data?.products?.edges || [];
+  await withStockCounts(edges.map((e) => e.node));
+  return edges;
 }
 
 export async function fetchProductByHandle(handle: string): Promise<ShopifyProduct['node'] | null> {
   const data = await storefrontApiRequest(PRODUCT_BY_HANDLE_QUERY, { handle }, true);
-  return data?.data?.product || null;
+  const product: ShopifyProduct['node'] | null = data?.data?.product || null;
+  if (product) await withStockCounts([product]);
+  return product;
 }
 
 // Cart queries & mutations

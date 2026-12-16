@@ -26,4 +26,23 @@ describe("Storefront inventory access", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ errors: [{ message: "Invalid query" }] }) }));
     await expect(fetchProducts()).rejects.toThrow("Invalid query");
   });
+  it("fills in counts from the store when the storefront withholds them", async () => {
+    const edges = [{ node: { title: "Box", variants: { edges: [
+      { node: { id: "gid://shopify/ProductVariant/1", availableForSale: true } },
+      { node: { id: "gid://shopify/ProductVariant/2", availableForSale: false } },
+    ] } } }];
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { products: { edges } } }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ stock: { "gid://shopify/ProductVariant/1": 6, "gid://shopify/ProductVariant/2": 0 } }) }));
+    const [product] = await fetchProducts();
+    expect(product.node.variants.edges.map((e) => e.node.quantityAvailable)).toEqual([6, 0]);
+  });
+  it("leaves counts unknown when the stock lookup fails", async () => {
+    const edges = [{ node: { title: "Box", variants: { edges: [{ node: { id: "gid://shopify/ProductVariant/1", availableForSale: true } }] } } }];
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { products: { edges } } }) })
+      .mockResolvedValueOnce({ ok: false, status: 502 }));
+    const [product] = await fetchProducts();
+    expect(product.node.variants.edges[0].node.quantityAvailable).toBeUndefined();
+  });
 });
