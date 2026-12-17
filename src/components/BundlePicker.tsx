@@ -278,7 +278,7 @@ export const BundlePicker = ({ bundle, product, allProducts }: { bundle: Bundle;
                 )}
 
                 <ColorSwatches node={node} value={slot.variantIdx} onChange={(v) => bundle.setSlot(i, { variantIdx: v })} />
-                <ProductStock product={node} selectedVariantId={node.variants.edges[slot.variantIdx]?.node.id} />
+                <ProductStock product={node} />
               </div>
             );
           })}
