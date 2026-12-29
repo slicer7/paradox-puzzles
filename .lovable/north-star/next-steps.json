@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "run_id": "01a2c2c5-4ef9-7beb-8e37-c6c28303a60a",
+  "refreshed_at": "2026-12-29T17:09:20.447383853Z",
+  "nudged_at": "2026-12-29T16:45:42.893Z",
+  "title": "Next steps to a puzzle box worth solving",
+  "period": "Dec 22 to Dec 29, 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 17
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "confirm-boxes-added-to-cart",
+      "lane": "polish",
+      "title": "Tell shoppers when a box didn't make it into their cart",
+      "status": "open",
+      "problem": "Shoppers can lose boxes from their cart without being told",
+      "cause": "If a saved cart has expired or Shopify turns a box down, Add to cart still opens Your Cart, with the box missing and no message.",
+      "kind": "change",
+      "source": "dreaming",
+      "target": {
+        "metric": "Orders completed at Shopify checkout each month",
+        "window_days": 30
+      },
+      "cta": "Fix adding boxes to the cart",
+      "change": "Start a fresh cart when the saved one expired, and say which boxes could not be added.",
+      "message": "Make Add to cart reliable: when a saved cart has expired, start a new one and still add the box, and tell me which boxes could not be added instead of opening the cart without them. Step confirm-boxes-added-to-cart in .lovable/north-star/next-steps.json.",
+      "context": "Fragile code finding KQN4DVTOOLRKVRBR. Files: src/components/BundlePicker.tsx, src/components/CartDrawer.tsx, src/stores/cartStore.ts. Fix: return confirmed quantities and failures from the cart actions and make all three add callers use that result. In cartStore addItem, a cart that Shopify no longer finds is cleared and the new box is dropped, and errors are only logged; callers then track the add and open the cart. Shoppers who saved a cart during the Christmas sale and come back now are the ones likely to meet the expired-cart case. Visits: 17 in the 7 days to 2026-12-29, too few to count where people stop."
+    },
+    {
+      "id": "quick-add-picks-color-in-stock",
+      "lane": "polish",
+      "title": "Make Add in the Collection pick a color that's in stock",
+      "status": "open",
+      "problem": "Shoppers can't quick-add a box whose first color is sold out",
+      "cause": "The Add button on a Collection card always tries the first color, even when it is sold out and another color is in stock, so nothing is added.",
+      "kind": "change",
+      "source": "dreaming",
+      "target": {
+        "metric": "Orders completed at Shopify checkout each month",
+        "window_days": 30
+      },
+      "cta": "Fix Add in the Collection",
+      "change": "Have Add pick the first color in stock, and grey it out when none is, so shoppers can add the box.",
+      "message": "On the Collection cards, make Add pick the first color that is in stock instead of always the first color, and disable Add when no color is in stock. Step quick-add-picks-color-in-stock in .lovable/north-star/next-steps.json.",
+      "context": "Fragile code finding 5H2WWGHJCZYWSYWX. Files: src/components/BundlePicker.tsx, src/components/CartDrawer.tsx, src/components/ProductCard.tsx. Fix: share a first-sellable-variant selector for default and quick adds and disable quick adds when it returns none. ProductCard uses variants.edges[0] while the product page and cart suggestions pick the first available variant."
+    },
+    {
+      "id": "cart-total-matches-checkout",
+      "lane": "polish",
+      "title": "Show the same total in Your Cart as at Checkout",
+      "status": "open",
+      "problem": "Shoppers can see one total in Your Cart and another at Checkout",
+      "cause": "Your Cart adds up the prices saved when each box was added, so a price change since then makes its total differ from Checkout's.",
+      "kind": "change",
+      "source": "dreaming",
+      "target": {
+        "metric": "Orders completed at Shopify checkout each month",
+        "window_days": 30
+      },
+      "cta": "Match the cart total",
+      "change": "Take the cart's prices and discounts from Shopify, so the total shoppers see is what they pay.",
+      "message": "Make Your Cart show the latest prices and discounts from Shopify so its total matches Checkout. Step cart-total-matches-checkout in .lovable/north-star/next-steps.json.",
+      "context": "Fragile code finding NZBPFXGLKBR7P7R5. Files: src/components/CartDrawer.tsx, src/lib/shopify.ts, src/stores/cartStore.ts. Fix: use Shopify's synced merchandise costs and applied discount details for the cart summary instead of combining saved prices with a live discount total. Carts saved during the 50% Christmas sale, which ended Dec 25, are the likely case now."
+    },
+    {
+      "id": "free-shipping-wording-in-cart",
+      "lane": "polish",
+      "title": "Explain when shipping is free in Your Cart",
+      "status": "open",
+      "problem": "Shoppers can be told shipping is free and then pay for it",
+      "cause": "Your Cart says shipping is Free for 2 or more boxes, even when the delivery option chosen at Checkout costs extra.",
+      "kind": "change",
+      "source": "dreaming",
+      "cta": "Fix the shipping wording",
+      "change": "Say 2+ boxes get free standard shipping and Checkout shows the final price, so no one feels misled.",
+      "message": "Change the shipping line in Your Cart, the FAQ and Shipping & Returns so free shipping reads as free standard shipping on 2+ boxes, with the final price shown at Checkout. Step free-shipping-wording-in-cart in .lovable/north-star/next-steps.json.",
+      "context": "Fragile code finding FWLNTVDXH2E2KZMH. Fix: use a shared storefront shipping message and present free shipping as conditional until Checkout confirms the available rates. The project's memory says free shipping on 2+ boxes is a Shopify automatic discount."
+    },
+    {
+      "id": "restart-meta-ads",
+      "lane": "reach",
+      "title": "Run a paid Meta ad for your puzzle boxes again",
+      "status": "open",
+      "why": "Facebook brought 1 of 17 visits this week, against 52 of 111 the week before.",
+      "problem": "Few puzzle lovers reach the store since Christmas",
+      "cause": "The likely cause is that the Facebook and Instagram traffic stopped after Christmas, and little else brings people in.",
+      "kind": "change",
+      "source": "growth",
+      "target": {
+        "metric": "Orders completed at Shopify checkout each month",
+        "window_days": 30
+      },
+      "cta": "Plan a new Meta ad",
+      "change": "Run a small Meta ad for your best puzzle box, now the regular 2+ and 3+ box offers are back.",
+      "message": "Help me plan and run a new Meta ad for my puzzle boxes now the Christmas sale is over: visits fell from 111 to 17 a week, and Facebook brought 52 of the 111. Ask me my budget first. Step restart-meta-ads in .lovable/north-star/next-steps.json.",
+      "context": "Visits (not bots): 111 from 2026-12-15 to 2026-12-22, of them about 52 from Facebook, 6 from Instagram and 2 from the ads manager; 17 from 2026-12-22 to 2026-12-29, 1 from Facebook, 13 direct. The project has a Meta ads account connected. Use the ads skill and its campaign skills. The Christmas sale ended Dec 25 and the store now shows free shipping on 2+ boxes and 10% off 3+."
+    },
+    {
+      "id": "see-how-many-start-checkout",
+      "lane": "measurement",
+      "title": "See how many visitors start checkout",
+      "status": "open",
+      "problem": "You can't see how many visitors head to Checkout",
+      "cause": "Checkout happens on Shopify, and the store's visit data has no record of a click on Checkout, so the way from a visit to an order can't be followed.",
+      "kind": "instrumentation",
+      "source": "code",
+      "target": {
+        "metric": "Orders completed at Shopify checkout each month",
+        "window_days": 30
+      },
+      "cta": "Track checkout starts",
+      "change": "Count each click on Checkout in Your Cart, so you can see how many visits reach Shopify.",
+      "message": "Record when a visitor clicks Checkout in Your Cart, and when they add a box to the cart, in the store's visit data, so I can see how many visits reach Shopify. Step see-how-many-start-checkout in .lovable/north-star/next-steps.json.",
+      "context": "No custom events were recorded in the 7 days to 2026-12-29; add-to-cart and checkout clicks only go to the Meta pixel (src/lib/fbq.ts, src/components/CartDrawer.tsx). Use the user-app-events-instrumentation skill."
+    }
+  ]
+}
