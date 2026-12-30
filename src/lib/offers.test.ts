@@ -19,7 +19,7 @@ describe("Christmas promotion", () => {
     expect(christmasSaleActive(new Date("2026-12-25T23:59:59-05:00"))).toBe(true);
     expect(christmasSaleActive(new Date("2026-12-26T00:00:00-05:00"))).toBe(false);
     expect(christmasSaleActive(new Date("2026-12-14T04:01:59Z"))).toBe(false);
-    expect(tierFor(3, new Date("2026-12-26T00:00:00-05:00")).discountPct).toBe(10);
+    expect(tierFor(3, new Date("2026-12-26T00:00:00-05:00")).discountPct).toBe(20);
   });
   it("ends the Christmas delivery banner after December 17", () => {
     expect(holidayBannerActive(new Date("2026-12-17T23:59:59-05:00"))).toBe(true);

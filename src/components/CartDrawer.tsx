@@ -10,7 +10,7 @@ import { trackAddToCart, trackInitiateCheckout } from "@/lib/fbq";
 import { notifyCartChange } from "@/lib/cartNotice";
 import { HOLIDAY, OFFER, holidayBannerActive, nextTierNudge, tierFor, christmasSaleActive, offerDescription } from "@/lib/offers";
 
-/** Progress toward free shipping (2) and 10% off (3). */
+/** Progress toward free shipping (2) and 20% off (3). */
 const TierProgress = ({ qty }: { qty: number }) => {
   const nudge = nextTierNudge(qty);
   const sale = christmasSaleActive();

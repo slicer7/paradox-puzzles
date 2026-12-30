@@ -6,7 +6,7 @@
 export const OFFER = {
   freeShippingQty: 2,
   discountQty: 3,
-  discountPct: 10,
+  discountPct: 20,
 } as const;
 
 /** Christmas sale ends at the end of Christmas Day, US Eastern time. */

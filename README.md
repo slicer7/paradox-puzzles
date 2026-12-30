@@ -7,7 +7,7 @@ Set these up once in Shopify Admin → **Discounts → Create discount**:
 
 1. **Free shipping on 2+ boxes** — type *Free shipping*, method *Automatic*, countries *United States*,
    minimum purchase requirement *Minimum quantity of items: 2*. Under *Combinations* tick *Product discounts*.
-2. **10% off 3+ boxes** — type *Amount off order*, method *Automatic*, value *10%*,
+2. **20% off 3+ boxes** — type *Amount off order*, method *Automatic*, value *20%*,
    minimum purchase requirement *Minimum quantity of items: 3*. Under *Combinations* tick *Shipping discounts*.
 
 Because both use "quantity of items", any mix of boxes counts. The cart page shows the discount Shopify
@@ -20,7 +20,7 @@ Single-box shipping uses the shipping rates in Shopify Admin → Settings → Sh
 The 2026 Christmas sale is 50% off all items through December 25 at 11:59:59 p.m. US Eastern time.
 Shopify price rule `1569870348376` / code `CHRISTMAS50` applies to every product with no minimum.
 The storefront automatically attaches the code to new and existing carts, replacing other codes
-while the sale is active to avoid stacking. The usual 10% off 3+ offer resumes after expiration.
+while the sale is active to avoid stacking. The usual 20% off 3+ offer resumes after expiration.
 Shipping rates remain controlled by Shopify, including paid Priority/Express upgrades.
 
 ## Christmas banner
