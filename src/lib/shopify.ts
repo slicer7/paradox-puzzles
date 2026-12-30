@@ -307,7 +307,7 @@ export const CART_CREATE_MUTATION = `
       cart {
         id
         checkoutUrl
-        lines(first: 100) { edges { node { id merchandise { ... on ProductVariant { id } } } } }
+        lines(first: 100) { edges { node { id quantity merchandise { ... on ProductVariant { id } } } } }
       }
       userErrors { field message }
     }
@@ -319,7 +319,7 @@ export const CART_LINES_ADD_MUTATION = `
     cartLinesAdd(cartId: $cartId, lines: $lines) {
       cart {
         id
-        lines(first: 100) { edges { node { id merchandise { ... on ProductVariant { id } } } } }
+        lines(first: 100) { edges { node { id quantity merchandise { ... on ProductVariant { id } } } } }
       }
       userErrors { field message }
     }
@@ -329,7 +329,10 @@ export const CART_LINES_ADD_MUTATION = `
 export const CART_LINES_UPDATE_MUTATION = `
   mutation cartLinesUpdate($cartId: ID!, $lines: [CartLineUpdateInput!]!) {
     cartLinesUpdate(cartId: $cartId, lines: $lines) {
-      cart { id }
+      cart {
+        id
+        lines(first: 100) { edges { node { id quantity merchandise { ... on ProductVariant { id } } } } }
+      }
       userErrors { field message }
     }
   }
@@ -357,6 +360,18 @@ export function formatCheckoutUrl(checkoutUrl: string): string {
   }
 }
 
+/** Only the cart itself being gone counts: "The merchandise ... does not exist" must never wipe a good cart. */
 export function isCartNotFoundError(userErrors: Array<{ field: string[] | null; message: string }>): boolean {
-  return userErrors.some(e => e.message.toLowerCase().includes('cart not found') || e.message.toLowerCase().includes('does not exist'));
+  return userErrors.some((e) => /\bcart (not found|does not exist)/i.test(e.message));
+}
+
+type CartLines = { lines?: { edges: Array<{ node: { id: string; quantity: number; merchandise: { id: string } } }> } } | null | undefined;
+
+/**
+ * What Shopify really holds for a variant. It answers "success" for sold-out boxes (a line of 0)
+ * and for quantities above stock (capped), so the returned quantity is the only proof of an add.
+ */
+export function confirmedLine(cart: CartLines, variantId: string): { lineId: string | null; quantity: number } {
+  const matches = (cart?.lines?.edges ?? []).map((e) => e.node).filter((n) => n.merchandise.id === variantId);
+  return { lineId: matches[0]?.id ?? null, quantity: matches.reduce((sum, n) => sum + n.quantity, 0) };
 }

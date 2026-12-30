@@ -16,19 +16,14 @@
       "id": "confirm-boxes-added-to-cart",
       "lane": "polish",
       "title": "Tell shoppers when a box didn't make it into their cart",
-      "status": "open",
-      "problem": "Shoppers can lose boxes from their cart without being told",
-      "cause": "If a saved cart has expired or Shopify turns a box down, Add to cart still opens Your Cart, with the box missing and no message.",
+      "status": "done",
+      "date": "2026-12-30",
       "kind": "change",
       "source": "dreaming",
       "target": {
         "metric": "Orders completed at Shopify checkout each month",
         "window_days": 30
-      },
-      "cta": "Fix adding boxes to the cart",
-      "change": "Start a fresh cart when the saved one expired, and say which boxes could not be added.",
-      "message": "Make Add to cart reliable: when a saved cart has expired, start a new one and still add the box, and tell me which boxes could not be added instead of opening the cart without them. Step confirm-boxes-added-to-cart in .lovable/north-star/next-steps.json.",
-      "context": "Fragile code finding KQN4DVTOOLRKVRBR. Files: src/components/BundlePicker.tsx, src/components/CartDrawer.tsx, src/stores/cartStore.ts. Fix: return confirmed quantities and failures from the cart actions and make all three add callers use that result. In cartStore addItem, a cart that Shopify no longer finds is cleared and the new box is dropped, and errors are only logged; callers then track the add and open the cart. Shoppers who saved a cart during the Christmas sale and come back now are the ones likely to meet the expired-cart case. Visits: 17 in the 7 days to 2026-12-29, too few to count where people stop."
+      }
     },
     {
       "id": "quick-add-picks-color-in-stock",

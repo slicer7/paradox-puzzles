@@ -6,6 +6,7 @@ import { useCartStore } from "@/stores/cartStore";
 import { OFFER, bundleTotal, tierFor, christmasSaleActive, bundleQuantityTiers } from "@/lib/offers";
 import { formatPrice, cn } from "@/lib/utils";
 import { trackAddToCart } from "@/lib/fbq";
+import { notifyCartChange } from "@/lib/cartNotice";
 import { ProductStock } from "@/components/ProductStock";
 
 type Node = ShopifyProduct["node"];
@@ -80,7 +81,7 @@ export function useBundle(product: Node, allProducts: ShopifyProduct[]) {
 
   const add = async () => {
     if (!allAvailable) return;
-    await addItems(
+    const results = await addItems(
       lines.map(({ node, variant }) => ({
         product: { node },
         variantId: variant.id,
@@ -90,11 +91,17 @@ export function useBundle(product: Node, allProducts: ShopifyProduct[]) {
         selectedOptions: variant.selectedOptions || [],
       })),
     );
+    notifyCartChange(results);
+    // Track only the boxes Shopify accepted
+    const accepted = new Map(results.map((r) => [r.variantId, r.confirmed]));
     for (const { node, variant } of lines) {
+      const left = accepted.get(variant.id) ?? 0;
+      if (left <= 0) continue;
+      accepted.set(variant.id, left - 1);
       trackAddToCart({ id: variant.id, name: node.title, price: variant.price.amount, currency: variant.price.currencyCode, quantity: 1 });
     }
     // Show the cart panel so they see the deal applied and can check out or keep shopping
-    openCart();
+    if (results.some((r) => r.confirmed > 0)) openCart();
   };
 
   const setSlot = (i: number, patch: Partial<Slot>) =>

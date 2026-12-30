@@ -6,6 +6,7 @@ import { ShopifyProduct } from "@/lib/shopify";
 import { useCartStore } from "@/stores/cartStore";
 import { formatPrice } from "@/lib/utils";
 import { trackAddToCart } from "@/lib/fbq";
+import { notifyCartChange } from "@/lib/cartNotice";
 import { ProductRating, DifficultyMeter } from "@/components/Rating";
 import { getDifficulty, getSolveTime, solveTimeLabel } from "@/lib/difficulty";
 import { Clock } from "lucide-react";
@@ -34,7 +35,7 @@ export const ProductCard = ({ product, index }: ProductCardProps) => {
 
     if (!variant) return;
 
-    await addItem({
+    const result = await addItem({
       product,
       variantId: variant.id,
       variantTitle: variant.title,
@@ -42,6 +43,9 @@ export const ProductCard = ({ product, index }: ProductCardProps) => {
       quantity: 1,
       selectedOptions: variant.selectedOptions || []
     });
+
+    notifyCartChange([result]);
+    if (result.confirmed === 0) return;
 
     trackAddToCart({
       id: variant.id,

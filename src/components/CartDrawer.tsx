@@ -7,6 +7,7 @@ import { useCartStore } from "@/stores/cartStore";
 import { useProducts } from "@/hooks/useProducts";
 import { formatPrice, cn } from "@/lib/utils";
 import { trackAddToCart, trackInitiateCheckout } from "@/lib/fbq";
+import { notifyCartChange } from "@/lib/cartNotice";
 import { HOLIDAY, OFFER, holidayBannerActive, nextTierNudge, tierFor, christmasSaleActive, offerDescription } from "@/lib/offers";
 
 /** Progress toward free shipping (2) and 10% off (3). */
@@ -88,10 +89,17 @@ export const CartDrawer = () => {
   const notInCart = products.filter((p) => !inCart.has(p.node.handle));
   const suggestions = (notInCart.length ? notInCart : products).slice(0, 2);
 
+  const changeQuantity = async (variantId: string, quantity: number) => {
+    const result = await updateQuantity(variantId, quantity);
+    if (result) notifyCartChange([result], "update");
+  };
+
   const quickAdd = async (p: (typeof products)[number]) => {
     const v = p.node.variants.edges.find((e) => e.node.availableForSale)?.node;
     if (!v) return;
-    await addItem({ product: p, variantId: v.id, variantTitle: v.title, price: v.price, quantity: 1, selectedOptions: v.selectedOptions || [] });
+    const result = await addItem({ product: p, variantId: v.id, variantTitle: v.title, price: v.price, quantity: 1, selectedOptions: v.selectedOptions || [] });
+    notifyCartChange([result]);
+    if (result.confirmed === 0) return;
     trackAddToCart({ id: v.id, name: p.node.title, price: v.price.amount, currency: v.price.currencyCode, quantity: 1 });
   };
 
@@ -153,11 +161,11 @@ export const CartDrawer = () => {
                     </p>
                     <div className="flex items-center justify-between mt-2">
                       <div className="flex items-center gap-1">
-                        <Button variant="outline" size="icon" className="h-8 w-8 border-border" onClick={() => updateQuantity(item.variantId, item.quantity - 1)} aria-label="Decrease quantity">
+                        <Button variant="outline" size="icon" className="h-8 w-8 border-border" onClick={() => changeQuantity(item.variantId, item.quantity - 1)} aria-label="Decrease quantity">
                           <Minus className="h-3 w-3" />
                         </Button>
                         <span className="w-7 text-center text-sm text-foreground">{item.quantity}</span>
-                        <Button variant="outline" size="icon" className="h-8 w-8 border-border" onClick={() => updateQuantity(item.variantId, item.quantity + 1)} aria-label="Increase quantity">
+                        <Button variant="outline" size="icon" className="h-8 w-8 border-border" onClick={() => changeQuantity(item.variantId, item.quantity + 1)} aria-label="Increase quantity">
                           <Plus className="h-3 w-3" />
                         </Button>
                       </div>
