@@ -1,6 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { z } from 'npm:zod@3.23.8'
+import { TEMPLATES } from '../_shared/transactional-email-templates/registry.ts'
+import { sendTemplateEmail } from '../_shared/transactional-email-templates/send-email.ts'
 
 function jsonResponse(data: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -45,6 +47,33 @@ function safeOrigin(input: string): string {
     return ok ? u.origin : DEFAULT_ORIGIN
   } catch {
     return DEFAULT_ORIGIN
+  }
+}
+
+// The review-submission template carries its own fixed recipient (the store owner).
+const OWNER_EMAIL = TEMPLATES['review-submission'].to ?? ''
+
+// Audit row for the owner notification. Lovable owns delivery and suppression;
+// this table is the store's own record and never gates a send.
+async function logSend(
+  supabase: ReturnType<typeof createClient>,
+  messageId: string,
+  status: 'sent' | 'suppressed' | 'failed',
+  errorMessage: string | null,
+): Promise<void> {
+  const { error } = await supabase.from('email_send_log').insert({
+    message_id: messageId,
+    template_name: 'review-submission',
+    recipient_email: OWNER_EMAIL,
+    status,
+    error_message: errorMessage,
+  })
+  if (error) {
+    console.error('Failed to write email send log', {
+      code: error.code,
+      message: error.message,
+      event_id: messageId,
+    })
   }
 }
 
@@ -107,12 +136,10 @@ Deno.serve(async (req) => {
   const approveUrl = `${origin}/review-action?token=${token}&action=approve`
   const rejectUrl = `${origin}/review-action?token=${token}&action=reject`
 
-  const internalSecret = Deno.env.get('INTERNAL_EMAIL_SECRET') ?? ''
-  const emailResp = await supabase.functions.invoke('send-transactional-email', {
-    headers: { 'x-internal-secret': internalSecret },
-    body: {
-      templateName: 'review-submission',
-      idempotencyKey: `review-${inserted.id}`,
+  const idempotencyKey = `review-${inserted.id}`
+
+  try {
+    const result = await sendTemplateEmail('review-submission', OWNER_EMAIL, {
       templateData: {
         productTitle,
         productHandle: handles.join(', '),
@@ -125,11 +152,24 @@ Deno.serve(async (req) => {
         approveUrl,
         rejectUrl,
       },
-    },
-  })
+      idempotencyKey,
+    })
 
-  if (emailResp.error) {
-    console.error('Failed to send notification email', emailResp.error)
+    if (result.sent) {
+      await logSend(supabase, idempotencyKey, 'sent', null)
+    } else if (result.reason === 'recipient_suppressed') {
+      // Expected outcome: the owner address bounced, complained, or unsubscribed.
+      await logSend(supabase, idempotencyKey, 'suppressed', null)
+    }
+    // This feature never schedules sends, so a 'scheduled' result cannot occur.
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error('Failed to send notification email', {
+      code: (error as { code?: string }).code,
+      message,
+      event_id: idempotencyKey,
+    })
+    await logSend(supabase, idempotencyKey, 'failed', message.slice(0, 1000))
     // Review is saved; owner can still approve via DB if needed.
   }
 
